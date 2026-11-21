@@ -39,10 +39,18 @@ func NewKeeper(cdc codec.BinaryCodec, storeKey *storetypes.KVStoreKey, tk tokenk
 	return k
 }
 
+func getMarketplaceDataDir() string {
+	homeDir := os.Getenv("LAZARUS_HOME")
+	if homeDir == "" {
+		homeDir = os.ExpandEnv("$HOME/.lazarus_node")
+	}
+	dataDir := filepath.Join(homeDir, "data")
+	_ = os.MkdirAll(dataDir, 0755)
+	return dataDir
+}
+
 func getModelsFilePath() string {
-	homeDir := os.ExpandEnv("$HOME/.lazarus_node/data")
-	_ = os.MkdirAll(homeDir, 0755)
-	return filepath.Join(homeDir, "models.json")
+	return filepath.Join(getMarketplaceDataDir(), "models.json")
 }
 
 func (k *Keeper) loadModelsFromDisk() {
@@ -151,8 +159,7 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 	}
 
 	// Registrar inferencia en disco
-	homeDir := os.ExpandEnv("$HOME/.lazarus_node/data")
-	infFile := filepath.Join(homeDir, "inferences.json")
+	infFile := filepath.Join(getMarketplaceDataDir(), "inferences.json")
 	var inferences []map[string]interface{}
 	data, _ := os.ReadFile(infFile)
 	_ = json.Unmarshal(data, &inferences)

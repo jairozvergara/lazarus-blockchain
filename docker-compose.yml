@@ -1,0 +1,68 @@
+version: '3.8'
+
+networks:
+  lazarus-net:
+    driver: bridge
+
+volumes:
+  val1_data:
+  val2_data:
+  val3_data:
+
+services:
+  validator1:
+    build: .
+    container_name: lazarus-val1
+    restart: unless-stopped
+    networks:
+      - lazarus-net
+    ports:
+      - "8081:8081"
+      - "26656:26656"
+    volumes:
+      - val1_data:/root/.lazarus_cluster/node1
+    command: >
+      sh -c "lazarusd init val1 --chain-id lazarus-mainnet --home /root/.lazarus_cluster/node1 &&
+             lazarusd start --home /root/.lazarus_cluster/node1 --api-port :8081"
+
+  validator2:
+    build: .
+    container_name: lazarus-val2
+    restart: unless-stopped
+    networks:
+      - lazarus-net
+    ports:
+      - "8082:8082"
+    volumes:
+      - val2_data:/root/.lazarus_cluster/node2
+    command: >
+      sh -c "lazarusd init val2 --chain-id lazarus-mainnet --home /root/.lazarus_cluster/node2 &&
+             lazarusd start --home /root/.lazarus_cluster/node2 --api-port :8082"
+
+  validator3:
+    build: .
+    container_name: lazarus-val3
+    restart: unless-stopped
+    networks:
+      - lazarus-net
+    ports:
+      - "8083:8083"
+    volumes:
+      - val3_data:/root/.lazarus_cluster/node3
+    command: >
+      sh -c "lazarusd init val3 --chain-id lazarus-mainnet --home /root/.lazarus_cluster/node3 &&
+             lazarusd start --home /root/.lazarus_cluster/node3 --api-port :8083"
+
+  dashboard:
+    build: .
+    container_name: lazarus-dashboard
+    restart: unless-stopped
+    networks:
+      - lazarus-net
+    ports:
+      - "8080:8080"
+    command: python3 -m http.server 8080 --directory /root/dashboard
+    depends_on:
+      - validator1
+      - validator2
+      - validator3

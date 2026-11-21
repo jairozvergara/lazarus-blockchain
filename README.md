@@ -1,66 +1,34 @@
-# LAZARUS B2B Client SDK
+# LAZARUS ($LAZARUSD)
 
-Welcome to the Lazarus Zero-Data On-Chain B2B SDK. Our architecture ensures computational integrity while keeping your raw AI models and data completely private (off-chain).
+Lazarus Zero-Data On-Chain B2B SDK and Blockchain Node. Our architecture ensures computational integrity while keeping your raw AI models and data completely private (off-chain).
 
-## Executive Summary
+## Arquitectura Completa de las 10 Fases
 
-The Lazarus B2B SDK (available in Python and TypeScript) provides a "Plug-and-Play" interface for enterprise clients. With less than 5 lines of code, clients can:
-1. **Encrypt Local Models:** Use Partially Homomorphic Encryption (PHE) on your local weights.
-2. **Execute Locally (Zero-Data On-Chain):** Run the inference natively on your secure hardware.
-3. **Generate Deterministic Proofs:** Automatic conversion to Q32.32 fixed-point representation for consensus-identical hashes.
-4. **ZK-STARK Generation:** Prove the execution trace without revealing the data.
-5. **Broadcast:** Submit only the cryptographic commitments and zero-knowledge proofs to the Lazarus blockchain.
+1. **Fase 1**: Implementación de `lazarus-math-core` (Rust) y puente CGO.
+2. **Fase 2**: Módulos Proto/Cosmos-SDK de Marketplace PHE y Tokenomics.
+3. **Fase 3**: Motor de Consenso Determinista y Zero-Data On-Chain.
+4. **Fase 4**: Oráculos de Datos Deterministas IA.
+5. **Fase 5**: ZK-STARK Proofs y Sharding.
+6. **Fase 6**: Interoperabilidad IBC.
+7. **Fase 7**: Gobernanza On-Chain (x/gov).
+8. **Fase 8**: Explorador de Bloques y Dashboard Testnet.
+9. **Fase 9**: SDKs B2B en Python y TypeScript/JavaScript.
+10. **Fase 10**: Empaquetado para producción (Docker Multi-Stage), Auditoría y Benchmarking (TPS, Latencia, ZK).
 
-## Quick Start (Python)
+## Quick Start (Guía Rápida)
 
-### 1. Installation
-
+### Compilar y Ejecutar Tests E2E Local
 ```bash
-pip install -e ./lazarus-sdk-python
+./test_e2e_node.sh
 ```
 
-### 2. Implementation (Under 5 lines)
-
-```python
-from lazarus_sdk import LazarusClient
-
-# 1. Initialize client
-client = LazarusClient(rpc_node="tcp://localhost:26657", from_key="alice")
-
-# 2. Define Model and Input (local assets)
-model_weights = [0.1, 0.2, 0.3, -0.1, -0.2]
-input_data = '{"image_id": "img_001"}'
-
-# 3. Submit Task (Handles PHE, Inference, Q32.32, ZK-STARKs and broadcasting)
-response = client.submit_inference_task(model_weights, input_data)
-
-print(f"Task broadcasted: {response['task_id']} with state hash {response['state_hash']}")
-```
-
-## Quick Start (TypeScript / JavaScript)
-
-### 1. Installation
-
+### Ejecutar Benchmarks
 ```bash
-cd lazarus-sdk-js
-npm install
-npm run build
+./scripts/benchmark_tps.sh
 ```
 
-### 2. Implementation
-
-```typescript
-import { LazarusClient } from 'lazarus-sdk-js';
-
-const client = new LazarusClient("tcp://localhost:26657", "alice");
-
-const modelWeights = [0.1, 0.2, 0.3, -0.1, -0.2];
-const inputData = '{"image_id": "img_001"}';
-
-const response = client.submitInferenceTask(modelWeights, inputData);
-console.log(`Task broadcasted: ${response.taskId} with state hash ${response.stateHash}`);
+### Levantar Clúster de Validadores Local (Docker)
+```bash
+docker-compose up -d --build
 ```
-
-## Tokenomics ($LAZARUSD)
-
-When you submit inference tasks, royalties and computational fees are processed in `$LAZARUSD`. The marketplace module guarantees secure settlement, routing the fees automatically to the node validators who aggregate and verify the ZK-STARK proofs.
+Una vez levantado, el dashboard estará disponible en: http://localhost:8080

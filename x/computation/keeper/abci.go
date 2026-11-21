@@ -18,8 +18,12 @@ func (k Keeper) EndBlocker(ctx sdk.Context) {
 	if len(TaskQueue) > 0 {
 		fmt.Printf("\n📥 INF [Mempool-Core] Procesando %d tareas de IA recibidas vía API externa...\n", len(TaskQueue))
 		
-		homeDir := os.ExpandEnv("$HOME/.lazarus_node/data")
-		_ = os.MkdirAll(homeDir, 0755)
+		homeDir := os.Getenv("LAZARUS_HOME")
+		if homeDir == "" {
+			homeDir = os.ExpandEnv("$HOME/.lazarus_node")
+		}
+		dataDir := filepath.Join(homeDir, "data")
+		_ = os.MkdirAll(dataDir, 0755)
 
 		for i := 0; i < len(TaskQueue); i++ {
 			stableTask := TaskQueue[i]
@@ -30,7 +34,7 @@ func (k Keeper) EndBlocker(ctx sdk.Context) {
 				continue
 			}
 			
-			filePath := filepath.Join(homeDir, fmt.Sprintf("task_%s.json", stableTask.TaskID))
+			filePath := filepath.Join(dataDir, fmt.Sprintf("task_%s.json", stableTask.TaskID))
 			err = os.WriteFile(filePath, taskBytes, 0644)
 			if err != nil {
 				fmt.Printf("ERR [DiskStore] Error al escribir en disco la tarea %s: %v\n", stableTask.TaskID, err)

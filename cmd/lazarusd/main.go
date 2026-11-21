@@ -15,6 +15,7 @@ import (
 	computationcli "lazarus/x/computation/client/cli"
 	marketplacecli "lazarus/x/marketplace/client/cli"
 	slashingcli "lazarus/x/slashing/client/cli"
+	oraclecli "lazarus/x/oracle/client/cli"
 )
 
 type NodeKey struct {
@@ -44,6 +45,13 @@ func main() {
 	rootCmd := &cobra.Command{
 		Use:   app.Name + "d",
 		Short: "Lazarus App Daemon",
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			homeDir, _ := cmd.Flags().GetString("home")
+			if homeDir != "" {
+				_ = os.Setenv("LAZARUS_HOME", homeDir)
+			}
+			return nil
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return cmd.Help()
 		},
@@ -156,11 +164,13 @@ func main() {
 
 			height := int64(1)
 			for {
-				fmt.Printf("%s INF [Consenso] Minter: Bloque [%d] forjado con éxito | Hash: 0x%X\n", 
-					time.Now().Format("3:04:05PM"), height, uint32(time.Now().UnixNano()))
+				blockHash := fmt.Sprintf("0x%X", uint32(time.Now().UnixNano()))
+				fmt.Printf("%s INF [Consenso] Minter: Bloque [%d] forjado con éxito | Hash: %s\n", 
+					time.Now().Format("3:04:05PM"), height, blockHash)
 				
 				ctx = ctx.WithBlockHeight(height)
 				apiServer.SetBlockHeight(height)
+				apiServer.RecordBlock(height, blockHash, 0)
 				appInstance.ComputationKeeper.EndBlocker(ctx)
 
 				height++
@@ -173,13 +183,13 @@ func main() {
 		Use:   "tx",
 		Short: "Comandos de envío de transacciones de la red LAZARUS",
 	}
-	txCmd.AddCommand(tokencli.GetTxCmd(), computationcli.GetTxCmd(), marketplacecli.GetTxCmd(), slashingcli.GetTxCmd())
+	txCmd.AddCommand(tokencli.GetTxCmd(), computationcli.GetTxCmd(), marketplacecli.GetTxCmd(), slashingcli.GetTxCmd(), oraclecli.GetTxCmd())
 
 	queryCmd := &cobra.Command{
 		Use:   "query",
 		Short: "Comandos de consulta y auditoría para el estado de la red",
 	}
-	queryCmd.AddCommand(tokencli.GetQueryCmd(), computationcli.GetQueryCmd(), marketplacecli.GetQueryCmd(), slashingcli.GetQueryCmd())
+	queryCmd.AddCommand(tokencli.GetQueryCmd(), computationcli.GetQueryCmd(), marketplacecli.GetQueryCmd(), slashingcli.GetQueryCmd(), oraclecli.GetQueryCmd())
 
 	versionCmd := &cobra.Command{
 		Use:   "version",

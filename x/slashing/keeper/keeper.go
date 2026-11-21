@@ -50,9 +50,13 @@ func NewKeeper(
 }
 
 func getSlashingFilePath() string {
-	homeDir := os.ExpandEnv("$HOME/.lazarus_node/data")
-	_ = os.MkdirAll(homeDir, 0755)
-	return filepath.Join(homeDir, "slashing.json")
+	homeDir := os.Getenv("LAZARUS_HOME")
+	if homeDir == "" {
+		homeDir = os.ExpandEnv("$HOME/.lazarus_node")
+	}
+	dataDir := filepath.Join(homeDir, "data")
+	_ = os.MkdirAll(dataDir, 0755)
+	return filepath.Join(dataDir, "slashing.json")
 }
 
 func (k *Keeper) loadRecordsFromDisk() {

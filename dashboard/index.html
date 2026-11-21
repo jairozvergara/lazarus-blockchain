@@ -1,207 +1,301 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LAZARUS Testnet Dashboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>LAZARUS Core - Testnet Dashboard</title>
     <style>
-        body { background-color: #0f172a; color: #f8fafc; font-family: 'Inter', sans-serif; }
-        .card { background-color: #1e293b; border-radius: 0.5rem; padding: 1.5rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --text-color: #c9d1d9;
+            --accent-green: #238636;
+            --accent-cyan: #38bdf8;
+            --accent-red: #da3633;
+            --border-color: #30363d;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .badge {
+            background-color: var(--accent-green);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        .badge.cyan {
+            background-color: var(--accent-cyan);
+            color: #000;
+        }
+        .badge.red {
+            background-color: var(--accent-red);
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        th {
+            color: var(--accent-cyan);
+        }
+        button {
+            background-color: var(--accent-green);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
     </style>
 </head>
-<body class="p-8">
-    <header class="mb-8 flex justify-between items-center">
+<body>
+    <div class="header">
+        <h1>LAZARUS <span class="badge cyan">$LAZARUSD</span></h1>
+        <span class="badge">Testnet Multi-Validador</span>
         <div>
-            <h1 class="text-3xl font-bold text-blue-400">LAZARUS $LAZARUSD Testnet</h1>
-            <p class="text-sm text-slate-400 mt-1">Multi-Validator P2P Cluster & PHE Marketplace</p>
+            <button id="btn-inference" onclick="triggerInference()">🚀 Disparar Inferencia B2B</button>
+            <button id="btn-oracle" style="background-color: var(--accent-cyan); color: #000;" onclick="triggerOracle()">🔮 Alimentar Oráculo IA</button>
         </div>
-        <div>
-            <button onclick="triggerInference()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition duration-200">
-                🚀 Trigger B2B Inference
-            </button>
+    </div>
+    
+    <div class="grid">
+        <div class="card" id="val1-card">
+            <h3>Validador 1 <span class="badge" id="val1-badge">CONECTANDO</span></h3>
+            <p>Altura: <strong id="val1-height">-</strong></p>
+            <p>Latencia: <strong id="val1-latency">-</strong></p>
+            <p>Estado: <span id="val1-status">-</span></p>
         </div>
-    </header>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div class="card">
-            <h2 class="text-xl font-semibold mb-4 text-emerald-400">Node 1 (Val 1)</h2>
-            <p>Status: <span id="n1-status" class="text-slate-400">Loading...</span></p>
-            <p>Height: <span id="n1-height" class="font-mono text-lg">0</span></p>
+        <div class="card" id="val2-card">
+            <h3>Validador 2 <span class="badge" id="val2-badge">CONECTANDO</span></h3>
+            <p>Altura: <strong id="val2-height">-</strong></p>
+            <p>Latencia: <strong id="val2-latency">-</strong></p>
+            <p>Estado: <span id="val2-status">-</span></p>
         </div>
-        <div class="card">
-            <h2 class="text-xl font-semibold mb-4 text-emerald-400">Node 2 (Val 2)</h2>
-            <p>Status: <span id="n2-status" class="text-slate-400">Loading...</span></p>
-            <p>Height: <span id="n2-height" class="font-mono text-lg">0</span></p>
-        </div>
-        <div class="card">
-            <h2 class="text-xl font-semibold mb-4 text-emerald-400">Node 3 (Val 3)</h2>
-            <p>Status: <span id="n3-status" class="text-slate-400">Loading...</span></p>
-            <p>Height: <span id="n3-height" class="font-mono text-lg">0</span></p>
+        <div class="card" id="val3-card">
+            <h3>Validador 3 <span class="badge" id="val3-badge">CONECTANDO</span></h3>
+            <p>Altura: <strong id="val3-height">-</strong></p>
+            <p>Latencia: <strong id="val3-latency">-</strong></p>
+            <p>Estado: <span id="val3-status">-</span></p>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <div class="grid" style="margin-top: 20px;">
         <div class="card">
-            <h2 class="text-xl font-semibold mb-4">Balances ($LAZARUSD)</h2>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left">
-                    <thead><tr><th class="pb-2">Address</th><th class="pb-2">Balance</th></tr></thead>
-                    <tbody id="balances-body" class="text-sm text-slate-300">
-                        <tr><td colspan="2">Loading...</td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <h3>📦 Bloques Recientes</h3>
+            <table>
+                <thead>
+                    <tr><th>Altura</th><th>Hash</th><th>Proposer</th></tr>
+                </thead>
+                <tbody id="blocks-tbody">
+                    <tr><td colspan="3">Cargando...</td></tr>
+                </tbody>
+            </table>
         </div>
-
         <div class="card">
-            <h2 class="text-xl font-semibold mb-4">PHE Marketplace Models</h2>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left">
-                    <thead><tr><th class="pb-2">Hash</th><th class="pb-2">Owner</th><th class="pb-2">Type</th><th class="pb-2">Fee</th></tr></thead>
-                    <tbody id="models-body" class="text-sm text-slate-300">
-                        <tr><td colspan="4">Loading...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="card">
-        <h2 class="text-xl font-semibold mb-4">zk-STARK Verified Proofs / Slashing</h2>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead><tr><th class="pb-2">Shard ID</th><th class="pb-2">Verified</th><th class="pb-2">State Root</th></tr></thead>
-                <tbody id="proofs-body" class="text-sm text-slate-300">
-                    <tr><td colspan="3">Loading...</td></tr>
+            <h3>⚡ Transacciones (Mempool)</h3>
+            <table>
+                <thead>
+                    <tr><th>Tx Hash</th><th>Tipo</th><th>Estado</th></tr>
+                </thead>
+                <tbody id="txs-tbody">
+                    <tr><td colspan="3">Cargando...</td></tr>
                 </tbody>
             </table>
         </div>
     </div>
 
     <script>
-        const nodes = [
-            { id: 1, url: 'http://localhost:8081' },
-            { id: 2, url: 'http://localhost:8082' },
-            { id: 3, url: 'http://localhost:8083' }
-        ];
+        const API_URLS = {
+            val1: 'http://localhost:8081',
+            val2: 'http://localhost:8082',
+            val3: 'http://localhost:8083'
+        };
 
-        async function fetchNodeStatus() {
-            for (const node of nodes) {
-                try {
-                    const res = await fetch(`${node.url}/status`);
-                    const data = await res.json();
-                    document.getElementById(`n${node.id}-status`).innerText = data.status || 'ONLINE';
-                    document.getElementById(`n${node.id}-status`).className = 'text-green-400';
-                    document.getElementById(`n${node.id}-height`).innerText = data.height;
-                } catch (e) {
-                    document.getElementById(`n${node.id}-status`).innerText = 'OFFLINE';
-                    document.getElementById(`n${node.id}-status`).className = 'text-red-400';
-                }
-            }
-        }
-
-        async function fetchBalances() {
-            const addrs = ['lazarus1user', 'lazarus1creator', 'lazarus1validator'];
-            const tbody = document.getElementById('balances-body');
-            let html = '';
-            for (const addr of addrs) {
-                try {
-                    const res = await fetch(`${nodes[0].url}/token/balance?address=${addr}`);
-                    const data = await res.json();
-                    html += `<tr><td class="py-1 font-mono">${addr}</td><td class="py-1">${data.amount} ulaz</td></tr>`;
-                } catch (e) {
-                    html += `<tr><td class="py-1">${addr}</td><td class="py-1 text-red-400">Error</td></tr>`;
-                }
-            }
-            tbody.innerHTML = html;
-        }
-
-        async function fetchModels() {
-            const tbody = document.getElementById('models-body');
+        async function fetchNodeStatus(valKey, url) {
             try {
-                const res = await fetch(`${nodes[0].url}/marketplace/models`);
+                const res = await fetch(`${url}/status`);
+                if (!res.ok) throw new Error("HTTP " + res.status);
                 const data = await res.json();
-                if (Object.keys(data).length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="py-2 text-slate-500">No models registered yet.</td></tr>';
-                    return;
+                
+                document.getElementById(`${valKey}-height`).textContent = data.height || 0;
+                document.getElementById(`${valKey}-status`).textContent = data.status || "UNKNOWN";
+                
+                const badge = document.getElementById(`${valKey}-badge`);
+                badge.textContent = `ONLINE :${url.split(':').pop()}`;
+                badge.className = "badge";
+
+                // Fetch metrics para latencia
+                const metricsRes = await fetch(`${url}/metrics`);
+                const metricsText = await metricsRes.text();
+                const latencyMatch = metricsText.match(/lazarus_phe_latency_ms\{chain="lazarus-chain"\}\s+(\d+)/);
+                if (latencyMatch && latencyMatch[1]) {
+                    document.getElementById(`${valKey}-latency`).textContent = `${latencyMatch[1]} ms`;
                 }
-                let html = '';
-                for (const hash in data) {
-                    const m = data[hash];
-                    html += `<tr>
-                        <td class="py-1 font-mono text-xs">${hash}</td>
-                        <td class="py-1 font-mono text-xs">${m.owner}</td>
-                        <td class="py-1">${m.encryption_type}</td>
-                        <td class="py-1">${m.fee_amount}</td>
-                    </tr>`;
-                }
-                tbody.innerHTML = html;
-            } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="4" class="text-red-400">Error fetching models</td></tr>`;
+
+            } catch (err) {
+                const badge = document.getElementById(`${valKey}-badge`);
+                badge.textContent = "OFFLINE";
+                badge.className = "badge red";
+                document.getElementById(`${valKey}-height`).textContent = "-";
+                document.getElementById(`${valKey}-latency`).textContent = "-";
+                document.getElementById(`${valKey}-status`).textContent = "Desconectado";
             }
         }
 
-        async function fetchProofs() {
-            const tbody = document.getElementById('proofs-body');
+        async function fetchExplorerData() {
             try {
-                const res = await fetch(`${nodes[0].url}/computation/zk-proofs`);
-                const data = await res.json();
-                if (!data || Object.keys(data).length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="3" class="py-2 text-slate-500">No zk-STARK proofs verified yet.</td></tr>';
-                    return;
+                const url = API_URLS.val1; // Explorer can read from val1
+                
+                // Blocks
+                const blocksRes = await fetch(`${url}/explorer/blocks`);
+                if (blocksRes.ok) {
+                    const blocks = await blocksRes.json();
+                    const tbody = document.getElementById('blocks-tbody');
+                    tbody.innerHTML = '';
+                    if (blocks && blocks.length > 0) {
+                        blocks.slice(0, 5).forEach(b => {
+                            tbody.innerHTML += `<tr>
+                                <td>${b.height}</td>
+                                <td title="${b.hash}">${b.hash.substring(0, 10)}...</td>
+                                <td>${b.proposer}</td>
+                            </tr>`;
+                        });
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="3">No hay bloques aún</td></tr>';
+                    }
                 }
-                let html = '';
-                for (const hash in data) {
-                    const p = data[hash];
-                    html += `<tr>
-                        <td class="py-1 font-mono">${p.shard_id}</td>
-                        <td class="py-1 ${p.verified ? 'text-green-400' : 'text-red-400'}">${p.verified}</td>
-                        <td class="py-1 font-mono text-xs">${p.post_state_root}</td>
-                    </tr>`;
+
+                // Txs
+                const txsRes = await fetch(`${url}/explorer/txs`);
+                if (txsRes.ok) {
+                    const txs = await txsRes.json();
+                    const tbody = document.getElementById('txs-tbody');
+                    tbody.innerHTML = '';
+                    if (txs && txs.length > 0) {
+                        txs.slice(0, 5).forEach(tx => {
+                            tbody.innerHTML += `<tr>
+                                <td title="${tx.tx_hash}">${tx.tx_hash.substring(0, 10)}...</td>
+                                <td>${tx.type.split('/').pop()}</td>
+                                <td><span class="badge ${tx.status === 'SUCCESS' ? 'cyan' : 'red'}">${tx.status}</span></td>
+                            </tr>`;
+                        });
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="3">No hay transacciones aún</td></tr>';
+                    }
                 }
-                tbody.innerHTML = html;
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="3" class="text-red-400">Error fetching proofs</td></tr>`;
+                console.error("Error fetching explorer data", e);
             }
         }
 
         async function triggerInference() {
+            const btn = document.getElementById('btn-inference');
+            btn.disabled = true;
             try {
-                alert("Triggering B2B Inference Simulation (Marketplace Tx)...");
                 const payload = {
                     type: "marketplace/MsgExecuteInference",
-                    value: {
-                        user: "lazarus1user",
-                        model_hash: "QmSafetensorsPaillierModel01",
-                        ciphertext_input: "0xweb_demo_inference_data",
-                        validator_address: "lazarus1validator"
-                    }
+                    user: "lazarus1user",
+                    model_hash: "0xMODEL1234",
+                    ciphertext_input: "ENC(0xABCD)",
+                    validator_address: "lazarus1validator"
                 };
-                await fetch(`${nodes[0].url}/tx`, {
+                const res = await fetch(`${API_URLS.val1}/tx`, {
                     method: 'POST',
-                    body: JSON.stringify(payload),
-                    headers: { 'Content-Type': 'application/json' }
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
                 });
-                alert("Inference triggered successfully!");
-                fetchBalances();
+                const data = await res.json();
+                if (data.status === "SUCCESS") {
+                    alert(`Inferencia B2B Disparada Exitosamente. TxHash: ${data.tx_hash}`);
+                } else {
+                    alert("Error en Inferencia");
+                }
+                fetchExplorerData();
             } catch (e) {
-                alert("Error triggering inference. Ensure model is registered first.");
+                alert("Fallo la conexión con el validador 1");
             }
+            btn.disabled = false;
         }
 
-        setInterval(() => {
-            fetchNodeStatus();
-            fetchBalances();
-            fetchModels();
-            fetchProofs();
-        }, 3000);
+        async function triggerOracle() {
+            const btn = document.getElementById('btn-oracle');
+            btn.disabled = true;
+            try {
+                const payload = {
+                    type: "oracle/MsgSubmitFeedData",
+                    feed_id: "AI_MODEL_WEIGHT",
+                    validator: "lazarus1validator",
+                    value: Math.floor(Math.random() * 100000),
+                    source: "Oráculo IA Determinista"
+                };
+                const res = await fetch(`${API_URLS.val1}/tx`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.status === "SUCCESS") {
+                    alert(`Oráculo IA Alimentado Exitosamente. TxHash: ${data.tx_hash}`);
+                } else {
+                    alert("Error en Oráculo");
+                }
+                fetchExplorerData();
+            } catch (e) {
+                alert("Fallo la conexión con el validador 1");
+            }
+            btn.disabled = false;
+        }
 
-        // Initial fetch
-        fetchNodeStatus();
-        fetchBalances();
-        fetchModels();
-        fetchProofs();
+        // Loop de actualización
+        function updateDashboard() {
+            fetchNodeStatus('val1', API_URLS.val1);
+            fetchNodeStatus('val2', API_URLS.val2);
+            fetchNodeStatus('val3', API_URLS.val3);
+            fetchExplorerData();
+        }
+
+        updateDashboard();
+        setInterval(updateDashboard, 2000);
     </script>
 </body>
 </html>

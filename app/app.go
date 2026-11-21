@@ -18,6 +18,7 @@ import (
 	computationkeeper "lazarus/x/computation/keeper"
 	marketplacekeeper "lazarus/x/marketplace/keeper"
 	slashingkeeper "lazarus/x/slashing/keeper"
+	oraclekeeper "lazarus/x/oracle/keeper"
 )
 
 // Name define el identificador único del motor del framework
@@ -44,11 +45,16 @@ type LazarusApp struct {
 	SlashingKeeper slashingkeeper.Keeper
 	SlashingKey    *storetypes.KVStoreKey
 
-	// Fase 3 & 4: MsgServers y Router de Transacciones ABCI
+	// Fase 8: Módulo de Oráculos de Datos Deterministas para IA
+	OracleKeeper oraclekeeper.Keeper
+	OracleKey    *storetypes.KVStoreKey
+
+	// MsgServers y Router de Transacciones ABCI
 	TokenMsgServer       tokenkeeper.MsgServer
 	ComputationMsgServer computationkeeper.MsgServer
 	MarketplaceMsgServer marketplacekeeper.MsgServer
 	SlashingMsgServer    slashingkeeper.MsgServer
+	OracleMsgServer      oraclekeeper.MsgServer
 	TxHandler            *TxHandler
 }
 
@@ -73,6 +79,7 @@ func NewLazarusApp(
 	computationKey := storetypes.NewKVStoreKey("computation")
 	marketplaceKey := storetypes.NewKVStoreKey("marketplace")
 	slashingKey := storetypes.NewKVStoreKey("slashing")
+	oracleKey := storetypes.NewKVStoreKey("oracle")
 
 	// 2. Instanciamos los guardianes de base de datos pasándoles sus llaves asignadas
 	tokenKeeper := tokenkeeper.NewKeeper(nil, tokenKey)
@@ -80,12 +87,14 @@ func NewLazarusApp(
 	marketplaceKeeper := marketplacekeeper.NewKeeper(nil, marketplaceKey, tokenKeeper)
 	mathBridge := computationkeeper.NewMathBridge()
 	slashingKeeper := slashingkeeper.NewKeeper(nil, slashingKey, tokenKeeper, mathBridge)
+	oracleKeeper := oraclekeeper.NewKeeper(nil, oracleKey)
 
 	// 3. Instanciamos los MsgServers para enrutamiento ABCI
 	tokenMsgServer := tokenkeeper.NewMsgServerImpl(tokenKeeper)
 	computationMsgServer := computationkeeper.NewMsgServerImpl(computationKeeper)
 	marketplaceMsgServer := marketplacekeeper.NewMsgServerImpl(marketplaceKeeper)
 	slashingMsgServer := slashingkeeper.NewMsgServerImpl(slashingKeeper)
+	oracleMsgServer := oraclekeeper.NewMsgServerImpl(oracleKeeper)
 
 	lazarusApp := &LazarusApp{
 		BasicManager:         &basicManager,
@@ -97,10 +106,13 @@ func NewLazarusApp(
 		MarketplaceKey:       marketplaceKey,
 		SlashingKeeper:       slashingKeeper,
 		SlashingKey:          slashingKey,
+		OracleKeeper:         oracleKeeper,
+		OracleKey:            oracleKey,
 		TokenMsgServer:       tokenMsgServer,
 		ComputationMsgServer: computationMsgServer,
 		MarketplaceMsgServer: marketplaceMsgServer,
 		SlashingMsgServer:    slashingMsgServer,
+		OracleMsgServer:      oracleMsgServer,
 	}
 
 	lazarusApp.TxHandler = NewTxHandler(lazarusApp)

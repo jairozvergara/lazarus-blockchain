@@ -12,6 +12,7 @@ import (
 	marketplacetypes "lazarus/x/marketplace/types"
 	slashingtypes "lazarus/x/slashing/types"
 	tokentypes "lazarus/x/token/types"
+	oracletypes "lazarus/x/oracle/types"
 )
 
 // TxResult representa el recibo de ejecución de una transacción en el ledger
@@ -123,21 +124,106 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 		}
 		result.Data = regMsg
 
-	case "marketplace/MsgExecuteHomomorphicInference":
+	case "marketplace/MsgExecuteHomomorphicInference", "marketplace/MsgExecuteInference":
 		var msg struct {
-			Sender    string `json:"sender"`
-			ModelHash string `json:"model_hash"`
-			InputData string `json:"input_data"`
-			Validator string `json:"validator"`
+			Sender            string `json:"sender"`
+			User              string `json:"user"`
+			ModelHash         string `json:"model_hash"`
+			InputData         string `json:"input_data"`
+			CiphertextInput   string `json:"ciphertext_input"`
+			Validator         string `json:"validator"`
+			ValidatorAddress  string `json:"validator_address"`
+			Value             struct {
+				User             string `json:"user"`
+				ModelHash        string `json:"model_hash"`
+				CiphertextInput  string `json:"ciphertext_input"`
+				ValidatorAddress string `json:"validator_address"`
+			} `json:"value"`
 		}
 		if err := json.Unmarshal(rawTx, &msg); err != nil {
 			return nil, fmt.Errorf("error al deserializar MsgExecuteHomomorphicInference: %v", err)
 		}
-		infMsg := marketplacetypes.NewMsgExecuteHomomorphicInference(msg.Sender, msg.ModelHash, msg.InputData, msg.Validator)
+
+		sender := msg.Sender
+		if sender == "" {
+			sender = msg.User
+		}
+		if sender == "" {
+			sender = msg.Value.User
+		}
+		if sender == "" {
+			sender = "lazarus1user"
+		}
+
+		modelHash := msg.ModelHash
+		if modelHash == "" {
+			modelHash = msg.Value.ModelHash
+		}
+
+		inputData := msg.InputData
+		if inputData == "" {
+			inputData = msg.CiphertextInput
+		}
+		if inputData == "" {
+			inputData = msg.Value.CiphertextInput
+		}
+
+		validator := msg.Validator
+		if validator == "" {
+			validator = msg.ValidatorAddress
+		}
+		if validator == "" {
+			validator = msg.Value.ValidatorAddress
+		}
+		if validator == "" {
+			validator = "lazarus1validator"
+		}
+
+		infMsg := marketplacetypes.NewMsgExecuteHomomorphicInference(sender, modelHash, inputData, validator)
 		if err := th.app.MarketplaceMsgServer.ExecuteHomomorphicInference(ctx, infMsg); err != nil {
 			return nil, err
 		}
 		result.Data = infMsg
+
+	case "oracle/MsgSubmitFeedData":
+		var msg struct {
+			FeedID    string `json:"feed_id"`
+			Validator string `json:"validator"`
+			Value     int64  `json:"value"`
+			Source    string `json:"source"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgSubmitFeedData: %v", err)
+		}
+		subMsg := oracletypes.NewMsgSubmitFeedData(msg.FeedID, msg.Validator, msg.Value, msg.Source)
+		if err := subMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		feed, err := th.app.OracleMsgServer.SubmitFeedData(ctx, subMsg)
+		if err != nil {
+			return nil, err
+		}
+		result.Data = feed
+
+	case "oracle/MsgRegisterFeed":
+		var msg struct {
+			FeedID      string `json:"feed_id"`
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			DataType    string `json:"data_type"`
+			Creator     string `json:"creator"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgRegisterFeed: %v", err)
+		}
+		regMsg := oracletypes.NewMsgRegisterFeed(msg.FeedID, msg.Name, msg.Description, msg.DataType, msg.Creator)
+		if err := regMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		if err := th.app.OracleMsgServer.RegisterFeed(ctx, regMsg); err != nil {
+			return nil, err
+		}
+		result.Data = regMsg
 
 	case "slashing/MsgChallengeInference":
 		var msg struct {
