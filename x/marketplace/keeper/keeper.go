@@ -1,0 +1,202 @@
+package keeper
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+
+	storetypes "cosmossdk.io/store/types"
+	"github.com/cosmos/cosmos-sdk/codec"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	"lazarus/x/marketplace/types"
+	tokenkeeper "lazarus/x/token/keeper"
+)
+
+var (
+	modelLock sync.RWMutex
+)
+
+// Keeper administra el marketplace de modelos PHE
+type Keeper struct {
+	storeKey    *storetypes.KVStoreKey
+	cdc         codec.BinaryCodec
+	tokenKeeper tokenkeeper.Keeper
+
+	models map[string]*types.EncryptedModelAsset
+}
+
+// NewKeeper inicializa el guardián del marketplace
+func NewKeeper(cdc codec.BinaryCodec, storeKey *storetypes.KVStoreKey, tk tokenkeeper.Keeper) Keeper {
+	k := Keeper{
+		storeKey:    storeKey,
+		cdc:         cdc,
+		tokenKeeper: tk,
+		models:      make(map[string]*types.EncryptedModelAsset),
+	}
+	k.loadModelsFromDisk()
+	return k
+}
+
+func getModelsFilePath() string {
+	homeDir := os.ExpandEnv("$HOME/.lazarus_node/data")
+	_ = os.MkdirAll(homeDir, 0755)
+	return filepath.Join(homeDir, "models.json")
+}
+
+func (k *Keeper) loadModelsFromDisk() {
+	modelLock.Lock()
+	defer modelLock.Unlock()
+
+	filePath := getModelsFilePath()
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return
+	}
+
+	var diskModels map[string]*types.EncryptedModelAsset
+	if err := json.Unmarshal(data, &diskModels); err == nil {
+		for kHash, asset := range diskModels {
+			k.models[kHash] = asset
+		}
+	}
+}
+
+func (k Keeper) saveModelsToDisk() error {
+	filePath := getModelsFilePath()
+	bytes, err := json.MarshalIndent(k.models, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filePath, bytes, 0644)
+}
+
+// RegisterModel registra un modelo encriptado
+func (k Keeper) RegisterModel(ctx sdk.Context, msg *types.MsgRegisterEncryptedModel) error {
+	if err := msg.ValidateBasic(); err != nil {
+		return err
+	}
+
+	modelLock.Lock()
+	defer modelLock.Unlock()
+
+	fmt.Printf("INF [Marketplace] Registrando Modelo PHE: %s | Creador: %s | Esquema: %s | Tarifa: %s\n",
+		msg.ModelHash, msg.Creator, msg.CryptoScheme, msg.Fee.String())
+
+	asset := types.NewEncryptedModelAsset(msg.ModelHash, msg.Creator, msg.CryptoScheme, msg.Fee)
+	k.models[msg.ModelHash] = asset
+
+	_ = k.saveModelsToDisk()
+
+	return nil
+}
+
+// ExecuteInference procesa una inferencia y distribuye regalías en $LAZARUSD
+func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorphicInference) error {
+	if err := msg.ValidateBasic(); err != nil {
+		return err
+	}
+
+	modelLock.RLock()
+	model, exists := k.models[msg.ModelHash]
+	modelLock.RUnlock()
+
+	if !exists {
+		// Intentar recargar de disco
+		k.loadModelsFromDisk()
+		modelLock.RLock()
+		model, exists = k.models[msg.ModelHash]
+		modelLock.RUnlock()
+		if !exists {
+			return fmt.Errorf("modelo no encontrado: %s", msg.ModelHash)
+		}
+	}
+
+	fmt.Printf("INF [Marketplace] Iniciando Inferencia PHE para Modelo: %s | Validador: %s\n",
+		msg.ModelHash, msg.Validator)
+
+	// Cálculo de regalías (70% Creador, 30% Validador)
+	creatorFee := sdk.NewCoins()
+	validatorFee := sdk.NewCoins()
+
+	for _, coin := range model.Fee {
+		amount := coin.Amount
+		creatorAmt := amount.MulRaw(7).QuoRaw(10) // 70%
+		validatorAmt := amount.Sub(creatorAmt)   // 30%
+
+		if creatorAmt.IsPositive() {
+			creatorFee = creatorFee.Add(sdk.NewCoin(coin.Denom, creatorAmt))
+		}
+		if validatorAmt.IsPositive() {
+			validatorFee = validatorFee.Add(sdk.NewCoin(coin.Denom, validatorAmt))
+		}
+	}
+
+	fmt.Printf("INF [Marketplace-Tokenomics] Distribuyendo %s: 70%% (%s) a Creador [%s] | 30%% (%s) a Validador [%s]\n",
+		model.Fee.String(), creatorFee.String(), model.Creator, validatorFee.String(), msg.Validator)
+
+	// Transferir regalías desde Sender
+	if !creatorFee.Empty() {
+		err := k.tokenKeeper.TransferTokens(ctx, msg.Sender, model.Creator, creatorFee)
+		if err != nil {
+			return fmt.Errorf("error al pagar regalías al creador: %v", err)
+		}
+	}
+	if !validatorFee.Empty() {
+		err := k.tokenKeeper.TransferTokens(ctx, msg.Sender, msg.Validator, validatorFee)
+		if err != nil {
+			return fmt.Errorf("error al pagar regalías al validador: %v", err)
+		}
+	}
+
+	// Registrar inferencia en disco
+	homeDir := os.ExpandEnv("$HOME/.lazarus_node/data")
+	infFile := filepath.Join(homeDir, "inferences.json")
+	var inferences []map[string]interface{}
+	data, _ := os.ReadFile(infFile)
+	_ = json.Unmarshal(data, &inferences)
+
+	inferences = append(inferences, map[string]interface{}{
+		"model_hash":    msg.ModelHash,
+		"sender":        msg.Sender,
+		"validator":     msg.Validator,
+		"creator":       model.Creator,
+		"fee_paid":      model.Fee.String(),
+		"creator_fee":   creatorFee.String(),
+		"validator_fee": validatorFee.String(),
+		"status":        "COMPLETED_HOMOMORPHIC_INFERENCE",
+	})
+	infBytes, _ := json.MarshalIndent(inferences, "", "  ")
+	_ = os.WriteFile(infFile, infBytes, 0644)
+
+	fmt.Println("✅ [Marketplace] Inferencia ejecutada y regalías distribuidas correctamente.")
+	return nil
+}
+
+// GetModel recupera un modelo del registro
+func (k Keeper) GetModel(hash string) (*types.EncryptedModelAsset, bool) {
+	modelLock.RLock()
+	model, exists := k.models[hash]
+	modelLock.RUnlock()
+	if !exists {
+		k.loadModelsFromDisk()
+		modelLock.RLock()
+		model, exists = k.models[hash]
+		modelLock.RUnlock()
+	}
+	return model, exists
+}
+
+// ListModels lista todos los modelos registrados
+func (k Keeper) ListModels() []*types.EncryptedModelAsset {
+	k.loadModelsFromDisk()
+	modelLock.RLock()
+	defer modelLock.RUnlock()
+
+	list := make([]*types.EncryptedModelAsset, 0, len(k.models))
+	for _, m := range k.models {
+		list = append(list, m)
+	}
+	return list
+}

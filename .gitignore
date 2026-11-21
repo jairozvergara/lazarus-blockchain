@@ -1,0 +1,13 @@
+# Binarios y compilados
+build/
+lazarus-math-core/target/
+*.so
+*.a
+*.dylib
+
+# Datos temporales de nodos locales y logs
+.lazarus*/
+*.log
+__pycache__/
+*.pyc
+.env

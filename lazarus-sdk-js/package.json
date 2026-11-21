@@ -1,0 +1,15 @@
+{
+  "name": "lazarus-sdk-js",
+  "version": "1.0.0",
+  "description": "Lazarus B2B Client SDK for Zero-Data On-Chain AI Compute",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "@types/node": "^18.0.0"
+  }
+}
