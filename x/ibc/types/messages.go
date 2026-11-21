@@ -1,13 +1,74 @@
 package types
 
+import (
+	"errors"
+)
+
 type MsgSendPacket struct {
 	Sender  string `json:"sender"`
 	Channel string `json:"channel"`
-	Payload string `json:"payload"`
-	ZkProof string `json:"zk_proof"` // Proof to relay to external networks
+	Data    string `json:"data"`
+	ZKProof string `json:"zk_proof"`
+}
+
+func NewMsgSendPacket(sender, channel, data, zkProof string) *MsgSendPacket {
+	return &MsgSendPacket{Sender: sender, Channel: channel, Data: data, ZKProof: zkProof}
+}
+
+func (msg *MsgSendPacket) ValidateBasic() error {
+	if msg.Sender == "" || msg.Channel == "" || msg.Data == "" {
+		return errors.New("invalid request")
+	}
+	return nil
 }
 
 type MsgRecvPacket struct {
 	Relayer string `json:"relayer"`
-	Packet  string `json:"packet"`
+	Data    string `json:"data"`
+}
+
+func NewMsgRecvPacket(relayer, data string) *MsgRecvPacket {
+	return &MsgRecvPacket{Relayer: relayer, Data: data}
+}
+
+func (msg *MsgRecvPacket) ValidateBasic() error {
+	if msg.Relayer == "" || msg.Data == "" {
+		return errors.New("invalid request")
+	}
+	return nil
+}
+
+type MsgIBCTransfer struct {
+	Sender   string `json:"sender"`
+	Receiver string `json:"receiver"`
+	Amount   string `json:"amount"`
+	Channel  string `json:"channel"`
+}
+
+func NewMsgIBCTransfer(sender, receiver, amount, channel string) *MsgIBCTransfer {
+	return &MsgIBCTransfer{Sender: sender, Receiver: receiver, Amount: amount, Channel: channel}
+}
+
+func (msg *MsgIBCTransfer) ValidateBasic() error {
+	if msg.Sender == "" || msg.Receiver == "" || msg.Amount == "" {
+		return errors.New("invalid request")
+	}
+	return nil
+}
+
+type MsgIBCModelSettlement struct {
+	Sender    string `json:"sender"`
+	ModelHash string `json:"model_hash"`
+	Channel   string `json:"channel"`
+}
+
+func NewMsgIBCModelSettlement(sender, modelHash, channel string) *MsgIBCModelSettlement {
+	return &MsgIBCModelSettlement{Sender: sender, ModelHash: modelHash, Channel: channel}
+}
+
+func (msg *MsgIBCModelSettlement) ValidateBasic() error {
+	if msg.Sender == "" || msg.ModelHash == "" {
+		return errors.New("invalid request")
+	}
+	return nil
 }

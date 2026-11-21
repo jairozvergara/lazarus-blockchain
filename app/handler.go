@@ -13,6 +13,8 @@ import (
 	slashingtypes "lazarus/x/slashing/types"
 	tokentypes "lazarus/x/token/types"
 	oracletypes "lazarus/x/oracle/types"
+	wasmtypes "lazarus/x/wasm/types"
+	ibctypes "lazarus/x/ibc/types"
 )
 
 // TxResult representa el recibo de ejecución de una transacción en el ledger
@@ -250,6 +252,81 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 			return nil, err
 		}
 		result.Data = chRes
+
+	case "wasm/MsgStoreCode":
+		var msg struct {
+			Creator      string `json:"creator"`
+			WASMByteCode string `json:"wasm_byte_code"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgStoreCode: %v", err)
+		}
+		storeMsg := wasmtypes.NewMsgStoreCode(msg.Creator, msg.WASMByteCode)
+		if err := storeMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		codeID, err := th.app.WasmMsgServer.StoreCode(ctx, storeMsg)
+		if err != nil {
+			return nil, err
+		}
+		result.Data = map[string]interface{}{"code_id": codeID}
+
+	case "wasm/MsgInstantiateContract":
+		var msg struct {
+			Creator string `json:"creator"`
+			CodeID  uint64 `json:"code_id"`
+			InitMsg string `json:"init_msg"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgInstantiateContract: %v", err)
+		}
+		instMsg := wasmtypes.NewMsgInstantiateContract(msg.Creator, msg.CodeID, msg.InitMsg)
+		if err := instMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		res, err := th.app.WasmMsgServer.InstantiateContract(ctx, instMsg)
+		if err != nil {
+			return nil, err
+		}
+		result.Data = map[string]string{"contract_id": res}
+
+	case "wasm/MsgExecuteContract":
+		var msg struct {
+			Creator    string `json:"creator"`
+			ContractID string `json:"contract_id"`
+			ExecMsg    string `json:"exec_msg"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgExecuteContract: %v", err)
+		}
+		execMsg := wasmtypes.NewMsgExecuteContract(msg.Creator, msg.ContractID, msg.ExecMsg)
+		if err := execMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		res, err := th.app.WasmMsgServer.ExecuteContract(ctx, execMsg)
+		if err != nil {
+			return nil, err
+		}
+		result.Data = map[string]string{"response": res}
+
+	case "ibc/MsgIBCTransfer":
+		var msg struct {
+			Sender   string `json:"sender"`
+			Receiver string `json:"receiver"`
+			Amount   string `json:"amount"`
+			Channel  string `json:"channel"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgIBCTransfer: %v", err)
+		}
+		transferMsg := ibctypes.NewMsgIBCTransfer(msg.Sender, msg.Receiver, msg.Amount, msg.Channel)
+		if err := transferMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		if err := th.app.IbcMsgServer.IBCTransfer(ctx, transferMsg); err != nil {
+			return nil, err
+		}
+		result.Data = map[string]string{"status": "transfer initiated"}
 
 	default:
 		return nil, fmt.Errorf("tipo de transacción desconocido: %s", genericTx.Type)

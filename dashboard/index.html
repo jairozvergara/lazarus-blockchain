@@ -95,6 +95,8 @@
         <div>
             <button id="btn-inference" onclick="triggerInference()">🚀 Disparar Inferencia B2B</button>
             <button id="btn-oracle" style="background-color: var(--accent-cyan); color: #000;" onclick="triggerOracle()">🔮 Alimentar Oráculo IA</button>
+            <button id="btn-wasm" style="background-color: #8957e5; color: white;" onclick="triggerWasm()">⚙️ Deploy WASM</button>
+            <button id="btn-ibc" style="background-color: #f1c40f; color: black;" onclick="triggerIbc()">🌉 Transfer IBC</button>
         </div>
     </div>
     
@@ -138,6 +140,20 @@
                     <tr><th>Tx Hash</th><th>Tipo</th><th>Estado</th></tr>
                 </thead>
                 <tbody id="txs-tbody">
+                    <tr><td colspan="3">Cargando...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid" style="margin-top: 20px;">
+        <div class="card">
+            <h3>⚙️ Contratos CosmWasm</h3>
+            <table>
+                <thead>
+                    <tr><th>Contract ID</th><th>Code ID</th><th>Estado</th></tr>
+                </thead>
+                <tbody id="wasm-tbody">
                     <tr><td colspan="3">Cargando...</td></tr>
                 </tbody>
             </table>
@@ -223,20 +239,89 @@
                         tbody.innerHTML = '<tr><td colspan="3">No hay transacciones aún</td></tr>';
                     }
                 }
+
+                // Wasm Contracts
+                const wasmRes = await fetch(`${url}/wasm/contracts`);
+                if (wasmRes.ok) {
+                    const contracts = await wasmRes.json();
+                    const tbody = document.getElementById('wasm-tbody');
+                    tbody.innerHTML = '';
+                    if (contracts && contracts.length > 0) {
+                        contracts.forEach(c => {
+                            tbody.innerHTML += `<tr>
+                                <td>${c.id}</td>
+                                <td>${c.code_id}</td>
+                                <td>${c.state.substring(0, 20)}</td>
+                            </tr>`;
+                        });
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="3">No hay contratos aún</td></tr>';
+                    }
+                }
             } catch (e) {
                 console.error("Error fetching explorer data", e);
             }
+        }
+
+        async function triggerWasm() {
+            const btn = document.getElementById('btn-wasm');
+            btn.disabled = true;
+            try {
+                const payload = {
+                    type: "wasm/MsgInstantiateContract",
+                    creator: "lazarus1creator",
+                    code_id: 1,
+                    init_msg: "{\"status\": \"initialized\"}"
+                };
+                const res = await fetch(`${API_URLS.val1}/tx`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.status === "SUCCESS") {
+                    alert(`Contrato instanciado. TxHash: ${data.tx_hash}`);
+                }
+                fetchExplorerData();
+            } catch (e) {}
+            btn.disabled = false;
+        }
+
+        async function triggerIbc() {
+            const btn = document.getElementById('btn-ibc');
+            btn.disabled = true;
+            try {
+                const payload = {
+                    type: "ibc/MsgIBCTransfer",
+                    sender: "lazarus1user",
+                    receiver: "cosmos1receiver",
+                    amount: "500ulaz",
+                    channel: "channel-0"
+                };
+                const res = await fetch(`${API_URLS.val1}/tx`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.status === "SUCCESS") {
+                    alert(`Transferencia IBC Iniciada. TxHash: ${data.tx_hash}`);
+                }
+                fetchExplorerData();
+            } catch (e) {}
+            btn.disabled = false;
         }
 
         async function triggerInference() {
             const btn = document.getElementById('btn-inference');
             btn.disabled = true;
             try {
+                const ts = new Date().getTime();
                 const payload = {
                     type: "marketplace/MsgExecuteInference",
                     user: "lazarus1user",
                     model_hash: "0xMODEL1234",
-                    ciphertext_input: "ENC(0xABCD)",
+                    ciphertext_input: `ENC(0xABCD_${ts})`,
                     validator_address: "lazarus1validator"
                 };
                 const res = await fetch(`${API_URLS.val1}/tx`, {
@@ -261,12 +346,13 @@
             const btn = document.getElementById('btn-oracle');
             btn.disabled = true;
             try {
+                const ts = new Date().getTime();
                 const payload = {
                     type: "oracle/MsgSubmitFeedData",
                     feed_id: "AI_MODEL_WEIGHT",
                     validator: "lazarus1validator",
                     value: Math.floor(Math.random() * 100000),
-                    source: "Oráculo IA Determinista"
+                    source: `Oráculo IA Determinista (Ronda ${ts})`
                 };
                 const res = await fetch(`${API_URLS.val1}/tx`, {
                     method: 'POST',

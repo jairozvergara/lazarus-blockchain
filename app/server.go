@@ -99,10 +99,13 @@ func (s *APIServer) StartHTTP(port string) {
 	mux.HandleFunc("/p2p/peers", s.HandleP2PPeers)
 	mux.HandleFunc("/p2p/register", s.HandleP2PRegister)
 
-	// 9. Estado y salud del nodo
+	// 9. Endpoints de CosmWasm
+	mux.HandleFunc("/wasm/contracts", s.HandleWasmContracts)
+
+	// 10. Estado y salud del nodo
 	mux.HandleFunc("/status", s.HandleStatus)
 
-	// 10. Metricas Prometheus (Fase 11)
+	// 11. Metricas Prometheus (Fase 11)
 	mux.HandleFunc("/metrics", s.HandleMetrics)
 
 	fmt.Printf("INF [Lazarus-API] Servidor REST de Consenso y Marketplace activo en el puerto %s...\n", port)
@@ -351,6 +354,13 @@ func (s *APIServer) HandleP2PRegister(w http.ResponseWriter, r *http.Request) {
 		"status":  "SUCCESS",
 		"message": fmt.Sprintf("Nodo par %s registrado en la topología", req.PeerURL),
 	})
+}
+
+func (s *APIServer) HandleWasmContracts(w http.ResponseWriter, r *http.Request) {
+	contracts := s.app.WasmKeeper.ListContracts()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(contracts)
 }
 
 func (s *APIServer) HandleStatus(w http.ResponseWriter, r *http.Request) {

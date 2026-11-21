@@ -19,6 +19,8 @@ import (
 	marketplacekeeper "lazarus/x/marketplace/keeper"
 	slashingkeeper "lazarus/x/slashing/keeper"
 	oraclekeeper "lazarus/x/oracle/keeper"
+	wasmkeeper "lazarus/x/wasm/keeper"
+	ibckeeper "lazarus/x/ibc/keeper"
 )
 
 // Name define el identificador único del motor del framework
@@ -49,12 +51,18 @@ type LazarusApp struct {
 	OracleKeeper oraclekeeper.Keeper
 	OracleKey    *storetypes.KVStoreKey
 
+	// Fase 12: CosmWasm e IBC
+	WasmKeeper *wasmkeeper.Keeper
+	IbcKeeper  *ibckeeper.Keeper
+
 	// MsgServers y Router de Transacciones ABCI
 	TokenMsgServer       tokenkeeper.MsgServer
 	ComputationMsgServer computationkeeper.MsgServer
 	MarketplaceMsgServer marketplacekeeper.MsgServer
 	SlashingMsgServer    slashingkeeper.MsgServer
 	OracleMsgServer      oraclekeeper.MsgServer
+	WasmMsgServer        wasmkeeper.MsgServer
+	IbcMsgServer         ibckeeper.MsgServer
 	TxHandler            *TxHandler
 }
 
@@ -88,6 +96,8 @@ func NewLazarusApp(
 	mathBridge := computationkeeper.NewMathBridge()
 	slashingKeeper := slashingkeeper.NewKeeper(nil, slashingKey, tokenKeeper, mathBridge)
 	oracleKeeper := oraclekeeper.NewKeeper(nil, oracleKey)
+	wasmKeeper := wasmkeeper.NewKeeper()
+	ibcKeeper := ibckeeper.NewKeeper("ibc")
 
 	// 3. Instanciamos los MsgServers para enrutamiento ABCI
 	tokenMsgServer := tokenkeeper.NewMsgServerImpl(tokenKeeper)
@@ -95,6 +105,8 @@ func NewLazarusApp(
 	marketplaceMsgServer := marketplacekeeper.NewMsgServerImpl(marketplaceKeeper)
 	slashingMsgServer := slashingkeeper.NewMsgServerImpl(slashingKeeper)
 	oracleMsgServer := oraclekeeper.NewMsgServerImpl(oracleKeeper)
+	wasmMsgServer := wasmkeeper.NewMsgServerImpl(wasmKeeper)
+	ibcMsgServer := ibckeeper.NewMsgServerImpl(ibcKeeper)
 
 	lazarusApp := &LazarusApp{
 		BasicManager:         &basicManager,
@@ -108,11 +120,15 @@ func NewLazarusApp(
 		SlashingKey:          slashingKey,
 		OracleKeeper:         oracleKeeper,
 		OracleKey:            oracleKey,
+		WasmKeeper:           wasmKeeper,
+		IbcKeeper:            ibcKeeper,
 		TokenMsgServer:       tokenMsgServer,
 		ComputationMsgServer: computationMsgServer,
 		MarketplaceMsgServer: marketplaceMsgServer,
 		SlashingMsgServer:    slashingMsgServer,
 		OracleMsgServer:      oracleMsgServer,
+		WasmMsgServer:        wasmMsgServer,
+		IbcMsgServer:         ibcMsgServer,
 	}
 
 	lazarusApp.TxHandler = NewTxHandler(lazarusApp)

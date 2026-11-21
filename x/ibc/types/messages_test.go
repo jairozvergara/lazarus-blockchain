@@ -1,10 +1,19 @@
 package types
 
-import "testing"
+import (
+	"testing"
+)
 
-func TestMsgSendPacket(t *testing.T) {
-	msg := MsgSendPacket{Sender: "user1", Channel: "channel-0"}
-	if msg.Sender != "user1" {
-		t.Fatal("Expected sender user1")
+func TestMsgIBCTransfer(t *testing.T) {
+	msg := NewMsgIBCTransfer("user1", "user2", "100ulaz", "channel-0")
+	if err := msg.ValidateBasic(); err != nil {
+		t.Errorf("Valid msg failed: %v", err)
+	}
+}
+
+func TestMsgIBCModelSettlement(t *testing.T) {
+	msg := NewMsgIBCModelSettlement("user1", "hash123", "channel-1")
+	if err := msg.ValidateBasic(); err != nil {
+		t.Errorf("Valid msg failed: %v", err)
 	}
 }

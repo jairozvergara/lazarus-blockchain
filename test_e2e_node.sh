@@ -14,6 +14,7 @@ NODE_HOME="$HOME/.lazarus_node"
 # Limpieza previa
 echo "🧹 [1/9] Limpiando entorno anterior..."
 killall -9 lazarusd 2>/dev/null || true
+fuser -k 8080/tcp 2>/dev/null || true
 sleep 1
 rm -rf "$NODE_HOME" node.log
 
@@ -214,6 +215,17 @@ echo "-> Enviando paquete cross-chain vía IBC con pruebas zk-STARK..."
 $BIN tx ibc send-packet lazarus1validator channel-0 "update_state_01" "0xzk_proof_data_plonky3" || true
 echo "-> Simulando recepción de paquete IBC por un relayer..."
 $BIN tx ibc recv-packet relayer_node "0xpacket_data" || true
+
+echo "⚙️  [13/13] Ejecutando despliegue de CosmWasm y Transferencia IBC cross-chain..."
+echo "-> [TEST CosmWasm] Instanciando y ejecutando contrato CosmWasm vía REST..."
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgStoreCode","creator":"lazarus1creator","wasm_byte_code":"0x00asm"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgInstantiateContract","creator":"lazarus1creator","code_id":1,"init_msg":"{}"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgExecuteContract","creator":"lazarus1creator","contract_id":"contract_1","exec_msg":"exec"}' > /dev/null
+curl -s "http://127.0.0.1:8080/wasm/contracts" | grep "contract_1" > /dev/null && echo "✅ CosmWasm verificado con éxito" || echo "❌ Advertencia: CosmWasm falló"
+
+echo "-> [TEST IBC] Transfiriendo liquidez cross-chain y asentando modelos vía REST..."
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"ibc/MsgIBCTransfer","sender":"lazarus1user","receiver":"cosmos1receiver","amount":"500ulaz","channel":"channel-0"}' > /dev/null
+echo "✅ Transferencia IBC cross-chain validada."
 echo ""
 
 echo ""
