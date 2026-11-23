@@ -19,6 +19,7 @@ import (
 	marketplacekeeper "lazarus/x/marketplace/keeper"
 	slashingkeeper "lazarus/x/slashing/keeper"
 	oraclekeeper "lazarus/x/oracle/keeper"
+	govkeeper "lazarus/x/gov/keeper"
 	wasmkeeper "lazarus/x/wasm/keeper"
 	ibckeeper "lazarus/x/ibc/keeper"
 )
@@ -50,6 +51,9 @@ type LazarusApp struct {
 	// Fase 8: Módulo de Oráculos de Datos Deterministas para IA
 	OracleKeeper oraclekeeper.Keeper
 	OracleKey    *storetypes.KVStoreKey
+
+	// Fase 14: Gobernanza y Canary Upgrades
+	GovKeeper *govkeeper.Keeper
 
 	// Fase 12: CosmWasm e IBC
 	WasmKeeper *wasmkeeper.Keeper
@@ -96,6 +100,7 @@ func NewLazarusApp(
 	mathBridge := computationkeeper.NewMathBridge()
 	slashingKeeper := slashingkeeper.NewKeeper(nil, slashingKey, tokenKeeper, mathBridge)
 	oracleKeeper := oraclekeeper.NewKeeper(nil, oracleKey)
+	govKeeper := govkeeper.NewKeeper("gov", marketplaceKeeper, oracleKeeper)
 	wasmKeeper := wasmkeeper.NewKeeper()
 	ibcKeeper := ibckeeper.NewKeeper("ibc")
 
@@ -120,6 +125,7 @@ func NewLazarusApp(
 		SlashingKey:          slashingKey,
 		OracleKeeper:         oracleKeeper,
 		OracleKey:            oracleKey,
+		GovKeeper:            govKeeper,
 		WasmKeeper:           wasmKeeper,
 		IbcKeeper:            ibcKeeper,
 		TokenMsgServer:       tokenMsgServer,

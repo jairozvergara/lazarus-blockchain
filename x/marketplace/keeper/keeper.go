@@ -16,6 +16,8 @@ import (
 
 var (
 	modelLock sync.RWMutex
+	globalCreatorPct int64 = 70
+	globalValidatorPct int64 = 30
 )
 
 // Keeper administra el marketplace de modelos PHE
@@ -25,6 +27,21 @@ type Keeper struct {
 	tokenKeeper tokenkeeper.Keeper
 
 	models map[string]*types.EncryptedModelAsset
+}
+
+// UpdateRoyaltyParams actualiza los parámetros dinámicos de regalías
+func (k Keeper) UpdateRoyaltyParams(creatorPct, validatorPct int64) {
+	modelLock.Lock()
+	defer modelLock.Unlock()
+	globalCreatorPct = creatorPct
+	globalValidatorPct = validatorPct
+}
+
+// GetRoyaltyParams devuelve los parámetros dinámicos actuales
+func (k Keeper) GetRoyaltyParams() (int64, int64) {
+	modelLock.RLock()
+	defer modelLock.RUnlock()
+	return globalCreatorPct, globalValidatorPct
 }
 
 // NewKeeper inicializa el guardián del marketplace
@@ -124,14 +141,15 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 	fmt.Printf("INF [Marketplace] Iniciando Inferencia PHE para Modelo: %s | Validador: %s\n",
 		msg.ModelHash, msg.Validator)
 
-	// Cálculo de regalías (70% Creador, 30% Validador)
+	// Cálculo de regalías (dinámico)
 	creatorFee := sdk.NewCoins()
 	validatorFee := sdk.NewCoins()
+	creatorPct, validatorPct := k.GetRoyaltyParams()
 
 	for _, coin := range model.Fee {
 		amount := coin.Amount
-		creatorAmt := amount.MulRaw(7).QuoRaw(10) // 70%
-		validatorAmt := amount.Sub(creatorAmt)   // 30%
+		creatorAmt := amount.MulRaw(creatorPct).QuoRaw(100)
+		validatorAmt := amount.MulRaw(validatorPct).QuoRaw(100)
 
 		if creatorAmt.IsPositive() {
 			creatorFee = creatorFee.Add(sdk.NewCoin(coin.Denom, creatorAmt))
@@ -141,8 +159,8 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 		}
 	}
 
-	fmt.Printf("INF [Marketplace-Tokenomics] Distribuyendo %s: 70%% (%s) a Creador [%s] | 30%% (%s) a Validador [%s]\n",
-		model.Fee.String(), creatorFee.String(), model.Creator, validatorFee.String(), msg.Validator)
+	fmt.Printf("INF [Marketplace-Tokenomics] Distribuyendo %s: %d%% (%s) a Creador [%s] | %d%% (%s) a Validador [%s]\n",
+		model.Fee.String(), creatorPct, creatorFee.String(), model.Creator, validatorPct, validatorFee.String(), msg.Validator)
 
 	// Transferir regalías desde Sender
 	if !creatorFee.Empty() {

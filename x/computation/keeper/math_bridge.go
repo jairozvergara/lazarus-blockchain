@@ -18,6 +18,8 @@ int lazarus_verify_fraud_proof(const int64_t* reported_data, uintptr_t reported_
 int lazarus_verify_stark_discrepancy(int64_t claimed_output, const int64_t* a_data, const int64_t* b_data, uintptr_t len);
 int lazarus_zk_generate_shard_proof(uint64_t shard_id, int64_t initial_state, uint32_t steps, const int64_t* inputs, uintptr_t inputs_len, char** out_proof_json);
 int lazarus_zk_verify_shard_proof(const char* proof_json);
+int lazarus_zk_aggregate_proofs(const char* proofs_json_array, char** out_rec_proof_json);
+int lazarus_zk_verify_recursive_proof(const char* rec_proof_json);
 void lazarus_zk_free_string(char* ptr);
 */
 import "C"
@@ -34,6 +36,47 @@ type MathBridge struct{}
 
 func NewMathBridge() *MathBridge {
 	return &MathBridge{}
+}
+
+// AggregateZKProofs combines multiple ZKShardProofs into a single recursive proof
+func (mb *MathBridge) AggregateZKProofs(proofs []*types.ZKShardProof) (string, error) {
+	if len(proofs) == 0 {
+		return "", fmt.Errorf("no proofs to aggregate")
+	}
+
+	proofsJSON, err := json.Marshal(proofs)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal proofs to JSON: %v", err)
+	}
+
+	cProofsArray := C.CString(string(proofsJSON))
+	defer C.free(unsafe.Pointer(cProofsArray))
+
+	var cOutRecProof *C.char
+	ret := C.lazarus_zk_aggregate_proofs(cProofsArray, &cOutRecProof)
+	if ret != 0 || cOutRecProof == nil {
+		return "", fmt.Errorf("failed to aggregate zk-STARK proofs in Rust core")
+	}
+	defer C.lazarus_zk_free_string(cOutRecProof)
+
+	return C.GoString(cOutRecProof), nil
+}
+
+// VerifyRecursiveProof verifies a recursive zk-STARK proof
+func (mb *MathBridge) VerifyRecursiveProof(recProofJSON string) (bool, error) {
+	if recProofJSON == "" {
+		return false, fmt.Errorf("recursive proof JSON cannot be empty")
+	}
+
+	cProof := C.CString(recProofJSON)
+	defer C.free(unsafe.Pointer(cProof))
+
+	res := C.lazarus_zk_verify_recursive_proof(cProof)
+	if res < 0 {
+		return false, fmt.Errorf("invalid or malformed recursive zk-STARK proof JSON")
+	}
+
+	return res == 1, nil
 }
 
 // ComputeDeterministicNormalization normalizes a slice of int64 (Q32.32) using the Rust deterministic engine

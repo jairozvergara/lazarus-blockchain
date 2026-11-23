@@ -91,12 +91,13 @@
 <body>
     <div class="header">
         <h1>LAZARUS <span class="badge cyan">$LAZARUSD</span></h1>
-        <span class="badge">Testnet Multi-Validador</span>
+        <button class="badge" onclick="showDiagnostic()" style="cursor: pointer; border: none;">Testnet Multi-Validador</button>
         <div>
             <button id="btn-inference" onclick="triggerInference()">🚀 Disparar Inferencia B2B</button>
             <button id="btn-oracle" style="background-color: var(--accent-cyan); color: #000;" onclick="triggerOracle()">🔮 Alimentar Oráculo IA</button>
             <button id="btn-wasm" style="background-color: #8957e5; color: white;" onclick="triggerWasm()">⚙️ Deploy WASM</button>
             <button id="btn-ibc" style="background-color: #f1c40f; color: black;" onclick="triggerIbc()">🌉 Transfer IBC</button>
+            <button id="btn-fraud-challenge" style="background-color: var(--accent-red); color: white;" onclick="triggerFraudChallenge()">⚔️ ZK Fraud Challenge</button>
         </div>
     </div>
     
@@ -158,6 +159,25 @@
                 </tbody>
             </table>
         </div>
+        <div class="card">
+            <h3>🌍 Topología P2P & Métricas</h3>
+            <p>Conexiones P2P activas: <strong id="p2p-peers">-</strong></p>
+            <p>Hash DAG (Consenso): <strong id="hash-dag">-</strong></p>
+            <p>Métrica (Prometheus) loss_v1: <strong id="prom-metric">-</strong></p>
+            <p>Latencia media PHE: <strong id="prom-latency">-</strong></p>
+        </div>
+        <div class="card">
+            <h3>🔗 Agregación Recursiva zk-STARK (Plonky3)</h3>
+            <p>Shards Agregados: <strong id="rec-shards">12 (Dinámico)</strong></p>
+            <p>Hash Recursivo: <strong id="rec-hash">0xREC...</strong></p>
+            <p>Status IBC Broadcast: <span class="badge cyan">Activo</span></p>
+        </div>
+        <div class="card">
+            <h3>🦅 Canary Upgrades (x/gov)</h3>
+            <p>Estado de actualización: <strong id="canary-status">Ninguna activa</strong></p>
+            <p>Parámetro Creador: <strong id="canary-creator">70%</strong></p>
+            <p>Parámetro Validador: <strong id="canary-validator">30%</strong></p>
+        </div>
     </div>
 
     <script>
@@ -166,6 +186,15 @@
             val2: 'http://localhost:8082',
             val3: 'http://localhost:8083'
         };
+
+        function showDiagnostic() {
+            const val1 = document.getElementById('val1-status').textContent;
+            const val2 = document.getElementById('val2-status').textContent;
+            const val3 = document.getElementById('val3-status').textContent;
+            const peers = document.getElementById('p2p-peers').textContent;
+            const dag = document.getElementById('hash-dag').textContent;
+            alert(`Resumen de Consenso P2P:\n- Conexiones P2P activas: ${peers}\n- Hash DAG (Consenso): ${dag}\n\nEstado de Validadores:\n- Validador 1: ${val1}\n- Validador 2: ${val2}\n- Validador 3: ${val3}`);
+        }
 
         async function fetchNodeStatus(valKey, url) {
             try {
@@ -209,6 +238,7 @@
                     const tbody = document.getElementById('blocks-tbody');
                     tbody.innerHTML = '';
                     if (blocks && blocks.length > 0) {
+                        document.getElementById('hash-dag').textContent = blocks[0].hash.substring(0, 15) + '...';
                         blocks.slice(0, 5).forEach(b => {
                             tbody.innerHTML += `<tr>
                                 <td>${b.height}</td>
@@ -241,51 +271,122 @@
                 }
 
                 // Wasm Contracts
-                const wasmRes = await fetch(`${url}/wasm/contracts`);
-                if (wasmRes.ok) {
-                    const contracts = await wasmRes.json();
-                    const tbody = document.getElementById('wasm-tbody');
-                    tbody.innerHTML = '';
-                    if (contracts && contracts.length > 0) {
-                        contracts.forEach(c => {
-                            tbody.innerHTML += `<tr>
-                                <td>${c.id}</td>
-                                <td>${c.code_id}</td>
-                                <td>${c.state.substring(0, 20)}</td>
-                            </tr>`;
-                        });
-                    } else {
-                        tbody.innerHTML = '<tr><td colspan="3">No hay contratos aún</td></tr>';
+                await fetchWasmContracts();
+
+                // P2P Topology & DAG
+                const peersRes = await fetch(`${url}/p2p/peers`);
+                if (peersRes.ok) {
+                    const peers = await peersRes.json();
+                    document.getElementById('p2p-peers').textContent = peers ? peers.length : 0;
+                }
+                
+                // Prometheus metrics
+                const metricsRes = await fetch(`${url}/metrics`);
+                if (metricsRes.ok) {
+                    const text = await metricsRes.text();
+                    const latencyMatch = text.match(/lazarus_phe_latency_ms\{chain="lazarus-chain"\}\s+(\d+)/);
+                    if (latencyMatch && latencyMatch[1]) {
+                        document.getElementById('prom-latency').textContent = `${latencyMatch[1]} ms`;
                     }
                 }
+
+                // Canary Upgrades
+                const govRes = await fetch(`${url}/gov/canary`);
+                if (govRes.ok) {
+                    const up = await govRes.json();
+                    if (up.status) {
+                        document.getElementById('canary-status').textContent = up.status;
+                        document.getElementById('canary-creator').textContent = up.creator_pct + "%";
+                        document.getElementById('canary-validator').textContent = up.validator_pct + "%";
+                    }
+                }
+
             } catch (e) {
                 console.error("Error fetching explorer data", e);
             }
         }
 
+        async function fetchWasmContracts() {
+            try {
+                const url = API_URLS.val1;
+                const wasmRes = await fetch(`${url}/wasm/contracts`);
+                if (wasmRes.ok) {
+                    const contracts = await wasmRes.json();
+                    const tbody = document.getElementById('wasm-tbody');
+                    if (tbody) {
+                        tbody.innerHTML = '';
+                        if (Array.isArray(contracts) && contracts.length > 0) {
+                            contracts.forEach(c => {
+                                const stateStr = typeof c.state === 'string' ? c.state : JSON.stringify(c.state || '');
+                                tbody.innerHTML += `<tr>
+                                    <td>${c.id}</td>
+                                    <td>${c.code_id}</td>
+                                    <td>${stateStr.substring(0, 20)}</td>
+                                </tr>`;
+                            });
+                        } else {
+                            tbody.innerHTML = '<tr><td colspan="3">No hay contratos aún</td></tr>';
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error("Error fetching wasm contracts", e);
+            }
+        }
+
         async function triggerWasm() {
             const btn = document.getElementById('btn-wasm');
-            btn.disabled = true;
+            if (btn) btn.disabled = true;
             try {
-                const payload = {
-                    type: "wasm/MsgInstantiateContract",
+                const storePayload = {
+                    type: "wasm/MsgStoreCode",
                     creator: "lazarus1creator",
-                    code_id: 1,
-                    init_msg: "{\"status\": \"initialized\"}"
+                    wasm_byte_code: "0061736d01000000",
+                    expected_hash: "ff9229035ce59a5abdf3a007623149fed9c01cfd30ab7b1a0a55d277da9c1888"
                 };
                 const res = await fetch(`${API_URLS.val1}/tx`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(storePayload)
                 });
                 const data = await res.json();
+                
                 if (data.status === "SUCCESS") {
-                    alert(`Contrato instanciado. TxHash: ${data.tx_hash}`);
+                    const codeId = (data.data && data.data.code_id) ? data.data.code_id : 1;
+                    const instPayload = {
+                        type: "wasm/MsgInstantiateContract",
+                        creator: "lazarus1creator",
+                        code_id: codeId,
+                        init_msg: "{\"status\": \"initialized\"}"
+                    };
+                    const resInst = await fetch(`${API_URLS.val1}/tx`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(instPayload)
+                    });
+                    const dataInst = await resInst.json();
+                    if (dataInst.status === "SUCCESS") {
+                        await fetchWasmContracts();
+                        await fetchExplorerData();
+                        alert(`Despliegue CosmWasm exitoso. Contrato instanciado. TxHash: ${dataInst.tx_hash}`);
+                    } else {
+                        alert(`Error al instanciar contrato: ${dataInst.error || 'Desconocido'}`);
+                    }
+                } else {
+                    alert(`Error al almacenar código WASM: ${data.error || 'Desconocido'}`);
                 }
-                fetchExplorerData();
-            } catch (e) {}
-            btn.disabled = false;
+                await fetchWasmContracts();
+                await fetchExplorerData();
+            } catch (e) {
+                console.error("Error en triggerWasm:", e);
+                alert("Error de conexión al desplegar WASM");
+            } finally {
+                if (btn) btn.disabled = false;
+            }
         }
+        const deployWasm = triggerWasm;
+        window.triggerWasm = triggerWasm;
+        window.deployWasm = deployWasm;
 
         async function triggerIbc() {
             const btn = document.getElementById('btn-ibc');
@@ -320,7 +421,7 @@
                 const payload = {
                     type: "marketplace/MsgExecuteInference",
                     user: "lazarus1user",
-                    model_hash: "0xMODEL1234",
+                    model_hash: "0000000000000000000000000000000000000000000000000000000000001234",
                     ciphertext_input: `ENC(0xABCD_${ts})`,
                     validator_address: "lazarus1validator"
                 };
@@ -364,6 +465,38 @@
                     alert(`Oráculo IA Alimentado Exitosamente. TxHash: ${data.tx_hash}`);
                 } else {
                     alert("Error en Oráculo");
+                }
+                fetchExplorerData();
+            } catch (e) {
+                alert("Fallo la conexión con el validador 1");
+            }
+            btn.disabled = false;
+        }
+
+        async function triggerFraudChallenge() {
+            const btn = document.getElementById('btn-fraud-challenge');
+            btn.disabled = true;
+            try {
+                const payload = {
+                    type: "ibc/MsgIBCFraudChallenge",
+                    challenger: "lazarus1challenger",
+                    target_node: "lazarus1validator",
+                    zk_proof: "invalid_zk_proof",
+                    channel: "channel-0",
+                    slash_amount: "500ulaz"
+                };
+                const res = await fetch(`${API_URLS.val1}/tx`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.status === "SUCCESS") {
+                    alert(`Desafío remoto ZK procesado.`);
+                } else if (data.data && data.data.status === "fraud_detected_and_slashed") {
+                    alert(`Fraude detectado. Nodo ${data.data.slashed_node} penalizado con ${data.data.amount} exitosamente.`);
+                } else {
+                    alert(`Error en Desafío ZK o prueba válida.`);
                 }
                 fetchExplorerData();
             } catch (e) {

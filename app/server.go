@@ -105,6 +105,9 @@ func (s *APIServer) StartHTTP(port string) {
 	// 10. Estado y salud del nodo
 	mux.HandleFunc("/status", s.HandleStatus)
 
+	// Canary Upgrades Endpoint
+	mux.HandleFunc("/gov/canary", s.HandleGovCanary)
+
 	// 11. Metricas Prometheus (Fase 11)
 	mux.HandleFunc("/metrics", s.HandleMetrics)
 
@@ -361,6 +364,18 @@ func (s *APIServer) HandleWasmContracts(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(contracts)
+}
+
+func (s *APIServer) HandleGovCanary(w http.ResponseWriter, r *http.Request) {
+	c, v := s.app.MarketplaceKeeper.GetRoyaltyParams()
+	
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"status": "Activa/Monitoreando",
+		"creator_pct": c,
+		"validator_pct": v,
+	})
 }
 
 func (s *APIServer) HandleStatus(w http.ResponseWriter, r *http.Request) {

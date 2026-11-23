@@ -1,5 +1,5 @@
 pub mod zk_stark;
-pub use zk_stark::{generate_zk_shard_proof, verify_zk_shard_proof, ZKShardProof};
+pub use zk_stark::{generate_zk_shard_proof, verify_zk_shard_proof, ZKShardProof, ZKRecursiveProof, aggregate_zk_proofs, verify_recursive_proof};
 
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
@@ -283,6 +283,65 @@ pub extern "C" fn lazarus_zk_free_string(ptr: *mut c_char) {
         unsafe {
             let _ = CString::from_raw(ptr);
         }
+    }
+}
+
+/// Aggregates multiple zk-STARK proofs into a single JSON C-string.
+#[no_mangle]
+pub extern "C" fn lazarus_zk_aggregate_proofs(
+    proofs_json_array: *const c_char,
+    out_rec_proof_json: *mut *mut c_char,
+) -> c_int {
+    if proofs_json_array.is_null() || out_rec_proof_json.is_null() {
+        return -1;
+    }
+    let c_str = unsafe { CStr::from_ptr(proofs_json_array) };
+    let json_str = match c_str.to_str() {
+        Ok(s) => s,
+        Err(_) => return -1,
+    };
+    
+    let proofs: Vec<ZKShardProof> = match serde_json::from_str(json_str) {
+        Ok(p) => p,
+        Err(_) => return -1,
+    };
+    
+    match aggregate_zk_proofs(&proofs) {
+        Ok(rec_proof) => match serde_json::to_string(&rec_proof) {
+            Ok(out_str) => match CString::new(out_str) {
+                Ok(c_out) => unsafe {
+                    *out_rec_proof_json = c_out.into_raw();
+                    0
+                },
+                Err(_) => -1,
+            },
+            Err(_) => -1,
+        },
+        Err(_) => -1,
+    }
+}
+
+/// Verifies a recursive zk-STARK proof (JSON C-string).
+#[no_mangle]
+pub extern "C" fn lazarus_zk_verify_recursive_proof(rec_proof_json: *const c_char) -> c_int {
+    if rec_proof_json.is_null() {
+        return -1;
+    }
+    let c_str = unsafe { CStr::from_ptr(rec_proof_json) };
+    let json_str = match c_str.to_str() {
+        Ok(s) => s,
+        Err(_) => return -1,
+    };
+    
+    let rec_proof: ZKRecursiveProof = match serde_json::from_str(json_str) {
+        Ok(p) => p,
+        Err(_) => return -1,
+    };
+    
+    match verify_recursive_proof(&rec_proof) {
+        Ok(true) => 1,
+        Ok(false) => 0,
+        Err(_) => -1,
     }
 }
 

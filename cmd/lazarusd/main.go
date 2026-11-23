@@ -173,6 +173,7 @@ func main() {
 				apiServer.SetBlockHeight(height)
 				apiServer.RecordBlock(height, blockHash, 0)
 				appInstance.ComputationKeeper.EndBlocker(ctx)
+				appInstance.GovKeeper.CheckCanaryUpgrades(height)
 
 				height++
 				time.Sleep(3 * time.Second)

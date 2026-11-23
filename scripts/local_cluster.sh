@@ -76,9 +76,9 @@ if [ $READY_COUNT -ne 1 ]; then
 fi
 
 echo "🌱 [7/7] Inyectando datos semilla (Modelo B2B, Oráculo IA y Código WASM)..."
-curl -s -X POST http://127.0.0.1:8081/tx -H "Content-Type: application/json" -d '{"type":"marketplace/MsgRegisterEncryptedModel","creator":"lazarus1creator","model_hash":"0xMODEL1234","crypto_scheme":"ckks","fee":"100ulaz"}' >/dev/null
+curl -s -X POST http://127.0.0.1:8081/tx -H "Content-Type: application/json" -d '{"type":"marketplace/MsgRegisterEncryptedModel","creator":"lazarus1creator","model_hash":"0000000000000000000000000000000000000000000000000000000000001234","crypto_scheme":"ckks","fee":"100ulaz"}' >/dev/null
 curl -s -X POST http://127.0.0.1:8081/tx -H "Content-Type: application/json" -d '{"type":"oracle/MsgRegisterFeed","feed_id":"AI_MODEL_WEIGHT","name":"Pesos IA","description":"Pesos modelo oraculo","data_type":"float","creator":"lazarus1creator"}' >/dev/null
-curl -s -X POST http://127.0.0.1:8081/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgStoreCode","creator":"lazarus1creator","wasm_byte_code":"0x00asm..."}' >/dev/null
+curl -s -X POST http://127.0.0.1:8081/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgStoreCode","creator":"lazarus1creator","wasm_byte_code":"0061736d01000000","expected_hash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}' >/dev/null
 
 echo ""
 echo "=================================================================="

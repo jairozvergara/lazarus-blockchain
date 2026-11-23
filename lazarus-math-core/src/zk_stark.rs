@@ -418,6 +418,95 @@ pub fn verify_zk_shard_proof(proof: &ZKShardProof) -> Result<bool, &'static str>
     Ok(true)
 }
 
+/// ZKRecursiveProof represents an aggregated multi-signature zero-knowledge proof
+/// combining multiple ZKShardProofs into a single compact proof.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ZKRecursiveProof {
+    pub aggregated_shards: Vec<u64>,
+    pub combined_state_root: String,
+    pub recursive_trace_commitment: String,
+    pub recursive_fri_commitment: String,
+    pub inner_proof_hashes: Vec<String>,
+    pub final_recursive_hash: String,
+}
+
+/// Aggregates multiple ZKShardProofs into a single ZKRecursiveProof
+pub fn aggregate_zk_proofs(proofs: &[ZKShardProof]) -> Result<ZKRecursiveProof, &'static str> {
+    if proofs.is_empty() {
+        return Err("no proofs to aggregate");
+    }
+
+    let mut aggregated_shards = Vec::new();
+    let mut inner_proof_hashes = Vec::new();
+    let mut combined_state_hasher = Sha256::new();
+    combined_state_hasher.update(b"LAZARUS_RECURSIVE_STATE");
+
+    for proof in proofs {
+        let is_valid = verify_zk_shard_proof(proof)?;
+        if !is_valid {
+            return Err("invalid inner proof detected during aggregation");
+        }
+        aggregated_shards.push(proof.shard_id);
+        inner_proof_hashes.push(proof.proof_hash.clone());
+        combined_state_hasher.update(proof.post_state_root.as_bytes());
+    }
+
+    aggregated_shards.sort_unstable();
+    let combined_state_root = to_hex(&combined_state_hasher.finalize());
+
+    // Mock recursive commitments (in production Plonky3, this runs an AIR circuit over the verifier)
+    let mut rec_trace_hasher = Sha256::new();
+    rec_trace_hasher.update(b"LAZARUS_REC_TRACE");
+    rec_trace_hasher.update(combined_state_root.as_bytes());
+    let recursive_trace_commitment = to_hex(&rec_trace_hasher.finalize());
+
+    let mut rec_fri_hasher = Sha256::new();
+    rec_fri_hasher.update(b"LAZARUS_REC_FRI");
+    rec_fri_hasher.update(recursive_trace_commitment.as_bytes());
+    let recursive_fri_commitment = to_hex(&rec_fri_hasher.finalize());
+
+    let mut final_hasher = Sha256::new();
+    final_hasher.update(b"LAZARUS_FINAL_REC_HASH");
+    final_hasher.update(combined_state_root.as_bytes());
+    final_hasher.update(recursive_trace_commitment.as_bytes());
+    final_hasher.update(recursive_fri_commitment.as_bytes());
+    for h in &inner_proof_hashes {
+        final_hasher.update(h.as_bytes());
+    }
+    let final_recursive_hash = to_hex(&final_hasher.finalize());
+
+    Ok(ZKRecursiveProof {
+        aggregated_shards,
+        combined_state_root,
+        recursive_trace_commitment,
+        recursive_fri_commitment,
+        inner_proof_hashes,
+        final_recursive_hash,
+    })
+}
+
+/// Verifies a ZKRecursiveProof
+pub fn verify_recursive_proof(proof: &ZKRecursiveProof) -> Result<bool, &'static str> {
+    if proof.aggregated_shards.is_empty() || proof.inner_proof_hashes.is_empty() {
+        return Ok(false);
+    }
+    
+    let mut final_hasher = Sha256::new();
+    final_hasher.update(b"LAZARUS_FINAL_REC_HASH");
+    final_hasher.update(proof.combined_state_root.as_bytes());
+    final_hasher.update(proof.recursive_trace_commitment.as_bytes());
+    final_hasher.update(proof.recursive_fri_commitment.as_bytes());
+    for h in &proof.inner_proof_hashes {
+        final_hasher.update(h.as_bytes());
+    }
+    let expected_hash = to_hex(&final_hasher.finalize());
+
+    if expected_hash != proof.final_recursive_hash {
+        return Ok(false);
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,5 +608,20 @@ mod tests {
 
         assert_eq!(proof, decoded);
         assert!(verify_zk_shard_proof(&decoded).unwrap());
+    }
+
+    #[test]
+    fn test_recursive_proof_aggregation() {
+        let proof1 = generate_zk_shard_proof(1, 10 << 32, 8, &[1 << 32]).unwrap();
+        let proof2 = generate_zk_shard_proof(2, 20 << 32, 8, &[2 << 32]).unwrap();
+        
+        let proofs = vec![proof1, proof2];
+        let aggregated = aggregate_zk_proofs(&proofs).expect("Should aggregate proofs");
+        
+        assert_eq!(aggregated.aggregated_shards, vec![1, 2]);
+        assert_eq!(aggregated.inner_proof_hashes.len(), 2);
+        
+        let is_valid = verify_recursive_proof(&aggregated).unwrap();
+        assert!(is_valid, "Recursive proof should be valid");
     }
 }

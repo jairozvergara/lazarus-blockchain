@@ -72,3 +72,28 @@ func (msg *MsgIBCModelSettlement) ValidateBasic() error {
 	}
 	return nil
 }
+
+type MsgIBCFraudChallenge struct {
+	Challenger  string `json:"challenger"`
+	TargetNode  string `json:"target_node"`
+	ZKProof     string `json:"zk_proof"`
+	Channel     string `json:"channel"`
+	SlashAmount string `json:"slash_amount"`
+}
+
+func NewMsgIBCFraudChallenge(challenger, targetNode, zkProof, channel, slashAmount string) *MsgIBCFraudChallenge {
+	return &MsgIBCFraudChallenge{
+		Challenger:  challenger,
+		TargetNode:  targetNode,
+		ZKProof:     zkProof,
+		Channel:     channel,
+		SlashAmount: slashAmount,
+	}
+}
+
+func (msg *MsgIBCFraudChallenge) ValidateBasic() error {
+	if msg.Challenger == "" || msg.TargetNode == "" || msg.ZKProof == "" {
+		return errors.New("invalid request: missing challenge details")
+	}
+	return nil
+}

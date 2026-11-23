@@ -329,6 +329,38 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 		}
 		result.Data = map[string]string{"status": "transfer initiated"}
 
+	case "ibc/MsgIBCFraudChallenge":
+		var msg struct {
+			Challenger  string `json:"challenger"`
+			TargetNode  string `json:"target_node"`
+			ZKProof     string `json:"zk_proof"`
+			Channel     string `json:"channel"`
+			SlashAmount string `json:"slash_amount"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgIBCFraudChallenge: %v", err)
+		}
+		challengeMsg := ibctypes.NewMsgIBCFraudChallenge(msg.Challenger, msg.TargetNode, msg.ZKProof, msg.Channel, msg.SlashAmount)
+		if err := challengeMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		
+		err := th.app.IbcMsgServer.IBCFraudChallenge(ctx, challengeMsg)
+		if err != nil && err.Error() == fmt.Sprintf("fraud detected: invalid zk-STARK proof for target %s", msg.TargetNode) {
+			// Trigger automatic slashing
+			slashCoins, parseErr := sdk.ParseCoinsNormalized(msg.SlashAmount)
+			if parseErr == nil {
+				burnAddr := "lazarus1community_pool_burn"
+				_ = th.app.TokenKeeper.TransferTokens(ctx, msg.TargetNode, burnAddr, slashCoins)
+				fmt.Printf("🔪 [IBC-Slashing] Slashed %s from %s due to remote ZK challenge\n", msg.SlashAmount, msg.TargetNode)
+			}
+			result.Data = map[string]string{"status": "fraud_detected_and_slashed", "slashed_node": msg.TargetNode, "amount": msg.SlashAmount}
+		} else if err != nil {
+			return nil, err
+		} else {
+			result.Data = map[string]string{"status": "challenge_rejected_valid_proof"}
+		}
+
 	default:
 		return nil, fmt.Errorf("tipo de transacción desconocido: %s", genericTx.Type)
 	}

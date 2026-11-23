@@ -12,23 +12,27 @@ import (
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"lazarus/x/oracle/types"
+	compkeeper "lazarus/x/computation/keeper"
+	comptypes "lazarus/x/computation/types"
 )
 
 var oracleLock sync.RWMutex
 
 // Keeper gestiona los feeds de datos deterministas para IA on-chain
 type Keeper struct {
-	storeKey storetypes.StoreKey
-	cdc      codec.BinaryCodec
-	feeds    map[string]*types.AIOracleFeed
+	storeKey   storetypes.StoreKey
+	cdc        codec.BinaryCodec
+	feeds      map[string]*types.AIOracleFeed
+	mathBridge *compkeeper.MathBridge
 }
 
 // NewKeeper crea una nueva instancia del guardián del oráculo
 func NewKeeper(cdc codec.BinaryCodec, storeKey storetypes.StoreKey) Keeper {
 	k := Keeper{
-		storeKey: storeKey,
-		cdc:      cdc,
-		feeds:    make(map[string]*types.AIOracleFeed),
+		storeKey:   storeKey,
+		cdc:        cdc,
+		feeds:      make(map[string]*types.AIOracleFeed),
+		mathBridge: compkeeper.NewMathBridge(),
 	}
 	k.initDefaultFeeds()
 	k.loadFeedsFromDisk()
@@ -212,4 +216,17 @@ func (k Keeper) ListFeeds() []*types.AIOracleFeed {
 		list = append(list, feed)
 	}
 	return list
+}
+
+// ConsolidateZKProofs consolida múltiples pruebas zk-STARK en una prueba recursiva
+func (k Keeper) ConsolidateZKProofs(ctx sdk.Context, proofs []*comptypes.ZKShardProof) (string, error) {
+	if k.mathBridge == nil {
+		return "", fmt.Errorf("math bridge no inicializado")
+	}
+	recProofJSON, err := k.mathBridge.AggregateZKProofs(proofs)
+	if err != nil {
+		return "", fmt.Errorf("error al consolidar pruebas zk-STARK: %w", err)
+	}
+	// Aquí se podría actualizar un feed especial con la prueba recursiva
+	return recProofJSON, nil
 }
