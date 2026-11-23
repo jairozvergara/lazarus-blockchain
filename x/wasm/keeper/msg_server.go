@@ -1,6 +1,9 @@
 package keeper
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"lazarus/x/wasm/types"
 )
@@ -20,6 +23,12 @@ func NewMsgServerImpl(keeper *Keeper) MsgServer {
 }
 
 func (ms *msgServer) StoreCode(ctx sdk.Context, msg *types.MsgStoreCode) (uint64, error) {
+	hasher := sha256.New()
+	hasher.Write([]byte(msg.WASMByteCode))
+	computedHash := hex.EncodeToString(hasher.Sum(nil))
+	if computedHash != msg.ExpectedHash {
+		return 0, fmt.Errorf("supply chain guard: hash mismatch. expected %s, got %s", msg.ExpectedHash, computedHash)
+	}
 	codeID := ms.keeper.StoreCode(ctx, msg.Creator, msg.WASMByteCode)
 	return codeID, nil
 }

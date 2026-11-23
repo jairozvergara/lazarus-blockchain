@@ -21,7 +21,7 @@ func TestMarketplaceKeeper_RegisterAndExecute(t *testing.T) {
 
 	// Register Model
 	fee := sdk.NewCoins(sdk.NewInt64Coin("ulaz", 100))
-	msgRegister := types.NewMsgRegisterEncryptedModel("creator1", "hash_model_1", "Paillier", fee)
+	msgRegister := types.NewMsgRegisterEncryptedModel("creator1", "ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba", "Paillier", fee)
 	
 	err := mk.RegisterModel(ctx, msgRegister)
 	if err != nil {
@@ -29,13 +29,13 @@ func TestMarketplaceKeeper_RegisterAndExecute(t *testing.T) {
 	}
 
 	// Verify it exists
-	_, exists := mk.GetModel("hash_model_1")
+	_, exists := mk.GetModel("ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba")
 	if !exists {
 		t.Fatalf("model not found after registration")
 	}
 
 	// Execute Inference
-	msgExecute := types.NewMsgExecuteHomomorphicInference("sender1", "hash_model_1", "enc_data", "validator1")
+	msgExecute := types.NewMsgExecuteHomomorphicInference("sender1", "ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba", "enc_data", "validator1")
 	
 	err = mk.ExecuteInference(ctx, msgExecute)
 	if err != nil {

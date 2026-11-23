@@ -1,7 +1,9 @@
 package keeper
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
@@ -63,6 +65,21 @@ func (k *Keeper) ExecuteContract(ctx sdk.Context, creator, contractID, execMsg s
 	if !ok {
 		return "", fmt.Errorf("contract not found")
 	}
+
+	// Zero-Network Sandbox Guard
+	if strings.Contains(execMsg, "syscall") || strings.Contains(execMsg, "file") || strings.Contains(execMsg, "net") {
+		return "", fmt.Errorf("sandbox violation: unauthorized host access attempt")
+	}
+
+	var payload map[string]interface{}
+	if err := json.Unmarshal([]byte(execMsg), &payload); err != nil {
+		return "", fmt.Errorf("sandbox violation: execution message must be valid JSON")
+	}
+	target, ok := payload["target"].(string)
+	if !ok || (target != "x/marketplace" && target != "x/ibc") {
+		return "", fmt.Errorf("sandbox violation: unauthorized target %v, only x/marketplace and x/ibc are allowed", target)
+	}
+
 	// Simulate execution by updating state
 	c.State = c.State + "|" + execMsg
 	return "wasm_exec_ok", nil

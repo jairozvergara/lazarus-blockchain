@@ -5,19 +5,20 @@ import (
 )
 
 type MsgStoreCode struct {
-	Creator       string `json:"creator"`
-	WASMByteCode  string `json:"wasm_byte_code"`
+        Creator       string `json:"creator"`
+        WASMByteCode  string `json:"wasm_byte_code"`
+        ExpectedHash  string `json:"expected_hash"`
 }
 
-func NewMsgStoreCode(creator, byteCode string) *MsgStoreCode {
-	return &MsgStoreCode{Creator: creator, WASMByteCode: byteCode}
+func NewMsgStoreCode(creator, byteCode, expectedHash string) *MsgStoreCode {
+        return &MsgStoreCode{Creator: creator, WASMByteCode: byteCode, ExpectedHash: expectedHash}
 }
 
 func (msg *MsgStoreCode) ValidateBasic() error {
-	if msg.Creator == "" || msg.WASMByteCode == "" {
-		return errors.New("invalid request")
-	}
-	return nil
+        if msg.Creator == "" || msg.WASMByteCode == "" || msg.ExpectedHash == "" {
+                return errors.New("invalid request")
+        }
+        return nil
 }
 
 type MsgInstantiateContract struct {

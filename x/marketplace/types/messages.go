@@ -24,19 +24,19 @@ func NewMsgRegisterEncryptedModel(creator, modelHash, cryptoScheme string, fee s
 }
 
 func (msg *MsgRegisterEncryptedModel) ValidateBasic() error {
-	if msg.Creator == "" {
-		return errors.New("error: el creador no puede estar vacío")
-	}
-	if msg.ModelHash == "" {
-		return errors.New("error: el hash del modelo es obligatorio")
-	}
-	if msg.CryptoScheme == "" {
-		return errors.New("error: el esquema criptográfico es obligatorio")
-	}
-	if !msg.Fee.IsValid() || msg.Fee.Empty() || msg.Fee.IsAnyNegative() {
-		return errors.New("error: la tarifa debe ser válida y positiva")
-	}
-	return nil
+        if msg.Creator == "" {
+                return errors.New("error: el creador no puede estar vacío")
+        }
+        if len(msg.ModelHash) != 64 {
+                return errors.New("supply chain guard: el hash del modelo debe ser SHA-256 de 64 caracteres")
+        }
+        if msg.CryptoScheme == "" {
+                return errors.New("error: el esquema criptográfico es obligatorio")
+        }
+        if !msg.Fee.IsValid() || msg.Fee.Empty() || msg.Fee.IsAnyNegative() {
+                return errors.New("error: la tarifa debe ser válida y positiva")
+        }
+        return nil
 }
 
 // MsgExecuteHomomorphicInference solicita ejecutar una inferencia sobre un modelo PHE.

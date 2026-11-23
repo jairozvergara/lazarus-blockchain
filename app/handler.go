@@ -257,11 +257,12 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 		var msg struct {
 			Creator      string `json:"creator"`
 			WASMByteCode string `json:"wasm_byte_code"`
+			ExpectedHash string `json:"expected_hash"`
 		}
 		if err := json.Unmarshal(rawTx, &msg); err != nil {
 			return nil, fmt.Errorf("error al deserializar MsgStoreCode: %v", err)
 		}
-		storeMsg := wasmtypes.NewMsgStoreCode(msg.Creator, msg.WASMByteCode)
+		storeMsg := wasmtypes.NewMsgStoreCode(msg.Creator, msg.WASMByteCode, msg.ExpectedHash)
 		if err := storeMsg.ValidateBasic(); err != nil {
 			return nil, err
 		}

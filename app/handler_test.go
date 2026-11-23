@@ -24,7 +24,7 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 	regTx := map[string]interface{}{
 		"type":          "marketplace/MsgRegisterEncryptedModel",
 		"creator":       creatorAddr,
-		"model_hash":    "QmSafetensorsPaillierModel01",
+		"model_hash":    "ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba",
 		"crypto_scheme": "Paillier",
 		"fee":           "10000ulaz",
 	}
@@ -38,7 +38,7 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 	}
 
 	// Verify model exists
-	model, exists := app.MarketplaceKeeper.GetModel("QmSafetensorsPaillierModel01")
+	model, exists := app.MarketplaceKeeper.GetModel("ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba")
 	if !exists {
 		t.Fatalf("registered model not found in keeper")
 	}
@@ -50,7 +50,7 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 	infTx := map[string]interface{}{
 		"type":       "marketplace/MsgExecuteHomomorphicInference",
 		"sender":     userAddr,
-		"model_hash": "QmSafetensorsPaillierModel01",
+		"model_hash": "ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba",
 		"input_data": "encrypted_vector_payload",
 		"validator":  valAddr,
 	}
@@ -104,7 +104,7 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 		"type":       "computation/MsgSubmitTask",
 		"creator":    userAddr,
 		"task_id":    "task-test-01",
-		"model_hash": "QmSafetensorsPaillierModel01",
+		"model_hash": "ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba",
 		"input_data": "sample_input",
 	}
 	taskBytes, _ := json.Marshal(taskTx)
@@ -128,12 +128,12 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 
 	// 5. Test slashing/MsgChallengeInference
 	// 5.1 Honest output test -> challenge must be rejected
-	canonicalOutput := app.SlashingKeeper.ComputeDeterministicExpectedOutput("QmSafetensorsPaillierModel01", "canonical_input_01")
+	canonicalOutput := app.SlashingKeeper.ComputeDeterministicExpectedOutput("ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba", "canonical_input_01")
 	honestTx := map[string]interface{}{
 		"type":            "slashing/MsgChallengeInference",
 		"challenger":      userAddr,
 		"validator":       valAddr,
-		"model_hash":      "QmSafetensorsPaillierModel01",
+		"model_hash":      "ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba",
 		"reported_output": canonicalOutput,
 		"actual_input":    "canonical_input_01",
 		"slash_amount":    "1000ulaz",
@@ -153,7 +153,7 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 		"type":            "slashing/MsgChallengeInference",
 		"challenger":      userAddr,
 		"validator":       valAddr,
-		"model_hash":      "QmSafetensorsPaillierModel01",
+		"model_hash":      "ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba",
 		"reported_output": "0xfake_tampered_output",
 		"actual_input":    "canonical_input_01",
 		"slash_amount":    "2000ulaz",

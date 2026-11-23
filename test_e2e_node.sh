@@ -70,16 +70,16 @@ $BIN query token balance lazarus1validator
 echo "📦 [6/9] Ejecutando flujo de Marketplace PHE..."
 
 echo "-> Registrando modelo .safetensors (Paillier) con tarifa 10000ulaz..."
-$BIN tx marketplace register-model lazarus1creator QmSafetensorsPaillierModel01 Paillier 10000ulaz
+$BIN tx marketplace register-model lazarus1creator ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba Paillier 10000ulaz
 
 echo "-> Consultando modelo registrado en el ledger..."
-$BIN query marketplace get-model QmSafetensorsPaillierModel01
+$BIN query marketplace get-model ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba
 
 echo "-> Ejecutando inferencia homomórfica (Usuario: lazarus1user, Validador: lazarus1validator)..."
-$BIN tx marketplace execute-inference lazarus1user QmSafetensorsPaillierModel01 "ciphertext_inference_input" lazarus1validator
+$BIN tx marketplace execute-inference lazarus1user ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba "ciphertext_inference_input" lazarus1validator
 
 echo "-> Enviando tarea y prueba de computación heterogénea..."
-$BIN tx computation submit-task task-e2e-01 QmSafetensorsPaillierModel01 "input_tensor_data"
+$BIN tx computation submit-task task-e2e-01 ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba "input_tensor_data"
 $BIN tx computation submit-proof task-e2e-01 "0xdeterministic_proof_output" "Modern-AVX512"
 
 echo "-> Transfiriendo fondos adicionales vía tx token send..."
@@ -114,10 +114,10 @@ fi
 echo "⚖️  [8/9] Ejecutando validación de Slashing CLI y pruebas de fraude..."
 
 echo "-> Reto 1: Desafiando con output honesto canónico (debe ser desestimado sin penalización)..."
-$BIN tx slashing challenge-inference lazarus1user lazarus1validator QmSafetensorsPaillierModel01 "wasm_exec_ok_41b8bc40701d8c9c" "canonical_input_01" 1000ulaz
+$BIN tx slashing challenge-inference lazarus1user lazarus1validator ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba "wasm_exec_ok_e401add9be52aea3" "canonical_input_01" 1000ulaz
 
 echo "-> Reto 2: Desafiando con output fraudulento (debe confiscar 2000ulaz y acreditar recompensa)..."
-$BIN tx slashing challenge-inference lazarus1user lazarus1validator QmSafetensorsPaillierModel01 "0xfake_tampered_output" "canonical_input_01" 2000ulaz
+$BIN tx slashing challenge-inference lazarus1user lazarus1validator ca63ff9df33c5916d6a74861214bfd2d71606e5b0afa624ea0008c4faf8263ba "0xfake_tampered_output" "canonical_input_01" 2000ulaz
 
 echo "-> Consultando historial de auditorías de arbitraje en cadena..."
 $BIN query slashing list-records
@@ -213,14 +213,17 @@ $BIN tx gov vote lazarus1validator "1" "Yes" || true
 
 echo "-> Enviando paquete cross-chain vía IBC con pruebas zk-STARK..."
 $BIN tx ibc send-packet lazarus1validator channel-0 "update_state_01" "0xzk_proof_data_plonky3" || true
-echo "-> Simulando recepción de paquete IBC por un relayer..."
-$BIN tx ibc recv-packet relayer_node "0xpacket_data" || true
+echo "-> Simulando recepción de paquete IBC por un relayer mediante scripts/ibc_relayer.sh..."
+nohup ./scripts/ibc_relayer.sh > relayer.log 2>&1 &
+RELAYER_PID=$!
+sleep 4 # dar tiempo al relayer a confirmar
+kill $RELAYER_PID 2>/dev/null || true
 
 echo "⚙️  [13/13] Ejecutando despliegue de CosmWasm y Transferencia IBC cross-chain..."
 echo "-> [TEST CosmWasm] Instanciando y ejecutando contrato CosmWasm vía REST..."
-curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgStoreCode","creator":"lazarus1creator","wasm_byte_code":"0x00asm"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgStoreCode","creator":"lazarus1creator","wasm_byte_code":"0x00asm","expected_hash":"5ee68bfbb1608df4dc68e28d63fff7204b7da9ad8ad7af0251c2b6416baa4c3a"}' > /dev/null
 curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgInstantiateContract","creator":"lazarus1creator","code_id":1,"init_msg":"{}"}' > /dev/null
-curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgExecuteContract","creator":"lazarus1creator","contract_id":"contract_1","exec_msg":"exec"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgExecuteContract","creator":"lazarus1creator","contract_id":"contract_1","exec_msg":"{\"target\":\"x/marketplace\"}"}' > /dev/null
 curl -s "http://127.0.0.1:8080/wasm/contracts" | grep "contract_1" > /dev/null && echo "✅ CosmWasm verificado con éxito" || echo "❌ Advertencia: CosmWasm falló"
 
 echo "-> [TEST IBC] Transfiriendo liquidez cross-chain y asentando modelos vía REST..."
@@ -240,3 +243,12 @@ echo "-> Oráculos de datos deterministas para IA (x/oracle) validados."
 echo "-> Explorador de bloques y transacciones en vivo verificado."
 echo "-> Gobernanza On-Chain (x/gov) e Interoperabilidad IBC (x/ibc) integradas y validadas."
 echo "=================================================================="
+
+echo "🚀 [Fase Final] Levantando los 3 nodos validadores (:8081, :8082, :8083) y Dashboard (:8080)..."
+# Detener el nodo E2E local para liberar el puerto 8080
+kill $NODE_PID 2>/dev/null || true
+wait $NODE_PID 2>/dev/null || true
+# Ejecutar local_cluster.sh en segundo plano
+nohup ./scripts/local_cluster.sh > cluster_start.log 2>&1 &
+sleep 5
+echo "✅ Clúster multi-validador y Dashboard iniciados en segundo plano."
