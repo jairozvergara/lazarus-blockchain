@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/spf13/cobra"
+	"lazarus/x/common"
 	oraclekeeper "lazarus/x/oracle/keeper"
 	"lazarus/x/oracle/types"
 )
@@ -65,10 +65,9 @@ func NewCmdSubmitFeedData() *cobra.Command {
 			}
 			data, _ := json.Marshal(payload)
 
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			resp, err := clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			resp, err := common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 			if err != nil {
-				resp, err = clientHttp.Post("http://127.0.0.1:8081/tx", "application/json", bytes.NewBuffer(data))
+				resp, err = common.PostTx("http://127.0.0.1:8081/tx", data, 2*time.Second)
 			}
 
 			if err == nil && resp.StatusCode == http.StatusOK {
@@ -132,10 +131,9 @@ func NewCmdRegisterFeed() *cobra.Command {
 			}
 			data, _ := json.Marshal(payload)
 
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			resp, err := clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			resp, err := common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 			if err != nil {
-				resp, err = clientHttp.Post("http://127.0.0.1:8081/tx", "application/json", bytes.NewBuffer(data))
+				resp, err = common.PostTx("http://127.0.0.1:8081/tx", data, 2*time.Second)
 			}
 
 			if err == nil && resp.StatusCode == http.StatusOK {

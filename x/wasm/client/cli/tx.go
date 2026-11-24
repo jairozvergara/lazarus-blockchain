@@ -1,16 +1,15 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/cosmos/cosmos-sdk/client/flags"
+	"lazarus/x/common"
 	"lazarus/x/wasm/types"
 )
 
@@ -60,8 +59,7 @@ func CmdStoreCode() *cobra.Command {
 				"expected_hash":  msg.ExpectedHash,
 			}
 			data, _ := json.Marshal(payload)
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			_, _ = clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			_, _ = common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 
 			fmt.Printf("WASM Code Stored.\n")
 			return nil
@@ -103,8 +101,7 @@ func CmdInstantiateContract() *cobra.Command {
 				"init_msg": msg.InitMsg,
 			}
 			data, _ := json.Marshal(payload)
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			_, _ = clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			_, _ = common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 			
 			fmt.Printf("WASM Contract Instantiated.\n")
 			return nil
@@ -142,8 +139,7 @@ func CmdExecuteContract() *cobra.Command {
 				"exec_msg":    msg.ExecMsg,
 			}
 			data, _ := json.Marshal(payload)
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			_, _ = clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			_, _ = common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 			
 			fmt.Printf("WASM Contract Executed.\n")
 			return nil

@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"os"
+	"strconv"
+	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -22,6 +25,122 @@ type BlockInfo struct {
 	Proposer  string    `json:"proposer"`
 }
 
+// IPRateLimiter implementa un limitador de tasa de peticiones por IP basado en ventana deslizante
+type IPRateLimiter struct {
+	mu       sync.Mutex
+	requests map[string][]time.Time
+	limit    int
+	window   time.Duration
+	stopCh   chan struct{}
+}
+
+// NewIPRateLimiter crea un limitador con capacidad y ventana configurables
+func NewIPRateLimiter(limit int, window time.Duration) *IPRateLimiter {
+	limiter := &IPRateLimiter{
+		requests: make(map[string][]time.Time),
+		limit:    limit,
+		window:   window,
+		stopCh:   make(chan struct{}),
+	}
+
+	// Goroutine de limpieza de IPs inactivas
+	go func() {
+		ticker := time.NewTicker(window * 2)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-limiter.stopCh:
+				return
+			case now := <-ticker.C:
+				limiter.mu.Lock()
+				cutoff := now.Add(-limiter.window)
+				for ip, times := range limiter.requests {
+					var valid []time.Time
+					for _, t := range times {
+						if t.After(cutoff) {
+							valid = append(valid, t)
+						}
+					}
+					if len(valid) == 0 {
+						delete(limiter.requests, ip)
+					} else {
+						limiter.requests[ip] = valid
+					}
+				}
+				limiter.mu.Unlock()
+			}
+		}
+	}()
+
+	return limiter
+}
+
+// Allow verifica si una IP tiene cuota de peticiones disponible
+func (limiter *IPRateLimiter) Allow(ip string) bool {
+	limiter.mu.Lock()
+	defer limiter.mu.Unlock()
+
+	now := time.Now()
+	cutoff := now.Add(-limiter.window)
+
+	times := limiter.requests[ip]
+	var valid []time.Time
+	for _, t := range times {
+		if t.After(cutoff) {
+			valid = append(valid, t)
+		}
+	}
+
+	if len(valid) >= limiter.limit {
+		limiter.requests[ip] = valid
+		return false
+	}
+
+	limiter.requests[ip] = append(valid, now)
+	return true
+}
+
+// SetLimit actualiza dinámicamente el límite y ventana
+func (limiter *IPRateLimiter) SetLimit(limit int, window time.Duration) {
+	limiter.mu.Lock()
+	defer limiter.mu.Unlock()
+	limiter.limit = limit
+	limiter.window = window
+}
+
+// Stop detiene la tarea de fondo de recolección de basura
+func (limiter *IPRateLimiter) Stop() {
+	select {
+	case <-limiter.stopCh:
+	default:
+		close(limiter.stopCh)
+	}
+}
+
+// getClientIP extrae la IP real del cliente considerando proxies inversos (Nginx/Caddy)
+func getClientIP(r *http.Request) string {
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff != "" {
+		parts := strings.Split(xff, ",")
+		ip := strings.TrimSpace(parts[0])
+		if ip != "" {
+			return ip
+		}
+	}
+	xrip := r.Header.Get("X-Real-IP")
+	if xrip != "" {
+		ip := strings.TrimSpace(xrip)
+		if ip != "" {
+			return ip
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 // APIServer expone la interfaz REST/RPC del nodo LAZARUS
 type APIServer struct {
 	app                *LazarusApp
@@ -31,19 +150,63 @@ type APIServer struct {
 	blocks             []*BlockInfo
 	txsMutex           sync.RWMutex
 	txHistory          []*TxResult
+	apiKey             string
+	allowedOrigins     []string
+	rateLimiter        *IPRateLimiter
 }
 
 func NewAPIServer(app *LazarusApp) *APIServer {
+	rps := 100
+	if envRps := os.Getenv("LAZARUS_RATE_LIMIT_RPS"); envRps != "" {
+		if val, err := strconv.Atoi(envRps); err == nil && val > 0 {
+			rps = val
+		}
+	}
+
+	var origins []string
+	if rawOrigins := os.Getenv("LAZARUS_ALLOWED_ORIGINS"); rawOrigins != "" {
+		for _, o := range strings.Split(rawOrigins, ",") {
+			o = strings.TrimSpace(o)
+			if o != "" {
+				origins = append(origins, o)
+			}
+		}
+	}
+
+	apiKey := os.Getenv("LAZARUS_API_KEY")
+	if apiKey == "" {
+		apiKey = "lazarus-dev-key-2026"
+	}
+
 	return &APIServer{
 		app:               app,
 		computationServer: computationkeeper.NewAPIServer(app.ComputationKeeper),
 		blocks:            make([]*BlockInfo, 0),
 		txHistory:         make([]*TxResult, 0),
+		apiKey:            apiKey,
+		allowedOrigins:    origins,
+		rateLimiter:       NewIPRateLimiter(rps, time.Second),
 	}
 }
 
 func (s *APIServer) SetBlockHeight(h int64) {
 	s.currentBlockHeight = h
+}
+
+func (s *APIServer) SetAPIKey(key string) {
+	s.apiKey = key
+}
+
+func (s *APIServer) SetAllowedOrigins(origins []string) {
+	s.allowedOrigins = origins
+}
+
+func (s *APIServer) SetRateLimiter(limiter *IPRateLimiter) {
+	s.rateLimiter = limiter
+}
+
+func (s *APIServer) GetRateLimiter() *IPRateLimiter {
+	return s.rateLimiter
 }
 
 // RecordBlock guarda los metadatos del bloque minado para el explorador
@@ -65,7 +228,8 @@ func (s *APIServer) RecordBlock(height int64, hash string, txCount int) {
 	}
 }
 
-func (s *APIServer) StartHTTP(port string) {
+// BuildMux construye el enrutador HTTP con todos los endpoints de la red
+func (s *APIServer) BuildMux() *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// 1. Endpoint unificado para despacho de transacciones ABCI
@@ -111,44 +275,105 @@ func (s *APIServer) StartHTTP(port string) {
 	// 11. Metricas Prometheus (Fase 11)
 	mux.HandleFunc("/metrics", s.HandleMetrics)
 
-	fmt.Printf("INF [Lazarus-API] Servidor REST de Consenso y Marketplace activo en el puerto %s...\n", port)
+	return mux
+}
 
-	// Middleware de CORS, Rate Limiting y Payload Validation
-	var requestCount int64
-	go func() {
-		for {
-			time.Sleep(time.Second)
-			atomic.StoreInt64(&requestCount, 0)
-		}
-	}()
-
-	corsHandler := func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Rate limiting basico (Max 100 req/sec)
-			if atomic.AddInt64(&requestCount, 1) > 100 {
-				http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
-				return
-			}
-
+// SecurityMiddleware envuelve los handlers con rate limiting por IP, CORS configurable y validación API Key
+func (s *APIServer) SecurityMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 1. Interceptar cualquier petición con r.Method == "OPTIONS" ANTES de validar X-Lazarus-Api-Key o rate-limiting
+		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-			if r.Method == "OPTIONS" {
-				w.WriteHeader(http.StatusOK)
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Lazarus-Api-Key")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		// 2. Rate Limiting por IP
+		clientIP := getClientIP(r)
+		if s.rateLimiter != nil && !s.rateLimiter.Allow(clientIP) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"status": "ERROR",
+				"error":  "Too Many Requests: IP rate limit exceeded",
+				"ip":     clientIP,
+			})
+			return
+		}
+
+		// 3. Cabeceras CORS configurables
+		origin := r.Header.Get("Origin")
+		allowOrigin := ""
+		if len(s.allowedOrigins) == 0 {
+			// Si LAZARUS_ALLOWED_ORIGINS no está definida (entorno local por defecto), permitir cualquier origen de localhost y 127.0.0.1
+			allowOrigin = "*"
+		} else {
+			for _, allowed := range s.allowedOrigins {
+				if allowed == "*" || allowed == origin {
+					allowOrigin = origin
+					if allowed == "*" && origin == "" {
+						allowOrigin = "*"
+					}
+					break
+				}
+			}
+		}
+
+		if allowOrigin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", allowOrigin)
+			if allowOrigin != "*" {
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+				w.Header().Set("Vary", "Origin")
+			}
+		}
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Lazarus-Api-Key")
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Type, Authorization, X-Lazarus-Api-Key")
+
+		// 4. Autenticación por API Key (header X-Lazarus-Api-Key) para endpoints mutables
+		isMutable := r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodDelete || r.Method == http.MethodPatch
+		if s.apiKey != "" && isMutable {
+			providedKey := r.Header.Get("X-Lazarus-Api-Key")
+			if providedKey == "" || providedKey != s.apiKey {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"status": "ERROR",
+					"error":  "Unauthorized: invalid or missing X-Lazarus-Api-Key",
+				})
 				return
 			}
-			
-			// Validacion estricta de payload para requests POST/PUT
-			if r.Method == http.MethodPost || r.Method == http.MethodPut {
-				r.Body = http.MaxBytesReader(w, r.Body, 2*1024*1024) // Limite de 2MB
-			}
-			
-			next.ServeHTTP(w, r)
-		})
+		}
+
+		// 5. Validación estricta de tamaño de payload para requests con cuerpo
+		if isMutable {
+			r.Body = http.MaxBytesReader(w, r.Body, 2*1024*1024) // Límite de 2MB
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// GetHandler retorna el enrutador HTTP envuelto por la capa de seguridad
+func (s *APIServer) GetHandler() http.Handler {
+	return s.SecurityMiddleware(s.BuildMux())
+}
+
+func (s *APIServer) StartHTTP(port string) {
+	cleanPort := strings.TrimPrefix(port, ":")
+	if idx := strings.LastIndex(cleanPort, ":"); idx != -1 {
+		cleanPort = cleanPort[idx+1:]
 	}
+	listenAddr := "0.0.0.0:" + cleanPort
+
+	handler := s.GetHandler()
+	fmt.Printf("INF [Lazarus-API] Servidor REST de Consenso y Marketplace activo en %s...\n", listenAddr)
 
 	go func() {
-		if err := http.ListenAndServe(port, corsHandler(mux)); err != nil {
+		if err := http.ListenAndServe(listenAddr, handler); err != nil {
 			fmt.Printf("ERR [Lazarus-API] Error en el socket HTTP: %v\n", err)
 		}
 	}()

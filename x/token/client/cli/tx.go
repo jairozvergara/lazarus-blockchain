@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/cosmos/cosmos-sdk/types"
 	"github.com/spf13/cobra"
+	"lazarus/x/common"
 	tokenkeeper "lazarus/x/token/keeper"
 	tokentypes "lazarus/x/token/types"
 )
@@ -57,8 +57,7 @@ func NewCmdTxSend() *cobra.Command {
 				"amount":       args[2],
 			}
 			data, _ := json.Marshal(payload)
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			resp, err := clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			resp, err := common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 			if err == nil && resp.StatusCode == http.StatusOK {
 				defer resp.Body.Close()
 				body, _ := io.ReadAll(resp.Body)

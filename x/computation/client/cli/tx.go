@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,6 +14,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/spf13/cobra"
+	"lazarus/x/common"
 	computationkeeper "lazarus/x/computation/keeper"
 	"lazarus/x/computation/types"
 )
@@ -69,8 +69,7 @@ func NewCmdSubmitTask() *cobra.Command {
 				"input_data": msg.InputData,
 			}
 			data, _ := json.Marshal(payload)
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			_, _ = clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			_, _ = common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 
 			// Asentar físicamente en disco también
 			homeDir := os.ExpandEnv("$HOME/.lazarus_node/data")
@@ -121,8 +120,7 @@ func NewCmdSubmitProof() *cobra.Command {
 				"hardware_type": msg.HardwareType,
 			}
 			data, _ := json.Marshal(payload)
-			clientHttp := http.Client{Timeout: 2 * time.Second}
-			_, _ = clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			_, _ = common.PostTx("http://127.0.0.1:8080/tx", data, 2*time.Second)
 
 			fmt.Println("----------------------------------------------------------------")
 			fmt.Println("   ENVIANDO PRUEBA DE CÓMPUTO HETEROGÉNEO A LA BLOCKCHAIN       ")
@@ -275,8 +273,7 @@ func NewCmdSubmitZKProof() *cobra.Command {
 				"proof_json": msg.ProofJSON,
 			}
 			data, _ := json.Marshal(payload)
-			clientHttp := http.Client{Timeout: 5 * time.Second}
-			resp, httpErr := clientHttp.Post("http://127.0.0.1:8080/tx", "application/json", bytes.NewBuffer(data))
+			resp, httpErr := common.PostTx("http://127.0.0.1:8080/tx", data, 5*time.Second)
 
 			fmt.Println("----------------------------------------------------------------")
 			fmt.Println("   SUBMITIENDO PRUEBA zk-STARK DE SHARDING A LA RED             ")

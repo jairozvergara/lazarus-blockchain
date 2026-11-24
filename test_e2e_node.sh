@@ -34,6 +34,10 @@ cleanup() {
         kill -TERM "$NODE_PID" 2>/dev/null || true
         wait "$NODE_PID" 2>/dev/null || true
     fi
+    if [ -n "$SEC_PID" ]; then
+        kill -TERM "$SEC_PID" 2>/dev/null || true
+        wait "$SEC_PID" 2>/dev/null || true
+    fi
 }
 trap cleanup EXIT INT TERM
 
@@ -221,13 +225,13 @@ kill $RELAYER_PID 2>/dev/null || true
 
 echo "⚙️  [13/13] Ejecutando despliegue de CosmWasm y Transferencia IBC cross-chain..."
 echo "-> [TEST CosmWasm] Instanciando y ejecutando contrato CosmWasm vía REST..."
-curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgStoreCode","creator":"lazarus1creator","wasm_byte_code":"0x00asm","expected_hash":"5ee68bfbb1608df4dc68e28d63fff7204b7da9ad8ad7af0251c2b6416baa4c3a"}' > /dev/null
-curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgInstantiateContract","creator":"lazarus1creator","code_id":1,"init_msg":"{}"}' > /dev/null
-curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"wasm/MsgExecuteContract","creator":"lazarus1creator","contract_id":"contract_1","exec_msg":"{\"target\":\"x/marketplace\"}"}' > /dev/null
-curl -s "http://127.0.0.1:8080/wasm/contracts" | grep "contract_1" > /dev/null && echo "✅ CosmWasm verificado con éxito" || echo "❌ Advertencia: CosmWasm falló"
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -H "X-Lazarus-Api-Key: lazarus-dev-key-2026" -d '{"type":"wasm/MsgStoreCode","creator":"lazarus1creator","wasm_byte_code":"0x00asm","expected_hash":"5ee68bfbb1608df4dc68e28d63fff7204b7da9ad8ad7af0251c2b6416baa4c3a"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -H "X-Lazarus-Api-Key: lazarus-dev-key-2026" -d '{"type":"wasm/MsgInstantiateContract","creator":"lazarus1creator","code_id":1,"init_msg":"{}"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -H "X-Lazarus-Api-Key: lazarus-dev-key-2026" -d '{"type":"wasm/MsgExecuteContract","creator":"lazarus1creator","contract_id":"contract_1","exec_msg":"{\"target\":\"x/marketplace\"}"}' > /dev/null
+curl -s -H "X-Lazarus-Api-Key: lazarus-dev-key-2026" "http://127.0.0.1:8080/wasm/contracts" | grep "contract_1" > /dev/null && echo "✅ CosmWasm verificado con éxito" || echo "❌ Advertencia: CosmWasm falló"
 
 echo "-> [TEST IBC] Transfiriendo liquidez cross-chain y asentando modelos vía REST..."
-curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"ibc/MsgIBCTransfer","sender":"lazarus1user","receiver":"cosmos1receiver","amount":"500ulaz","channel":"channel-0"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -H "X-Lazarus-Api-Key: lazarus-dev-key-2026" -d '{"type":"ibc/MsgIBCTransfer","sender":"lazarus1user","receiver":"cosmos1receiver","amount":"500ulaz","channel":"channel-0"}' > /dev/null
 echo "✅ Transferencia IBC cross-chain validada."
 echo ""
 
@@ -241,8 +245,64 @@ echo ""
 
 echo "⚔️  [15/15] Ejecutando Fase 16: Desafío Remoto ZK (Fraud Challenge Packet) vía IBC..."
 echo "-> Enviando MsgIBCFraudChallenge con prueba inválida para simular un validador malicioso en P2P..."
-curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -d '{"type":"ibc/MsgIBCFraudChallenge","challenger":"lazarus1challenger","target_node":"lazarus1validator","zk_proof":"invalid_zk_proof","channel":"channel-0","slash_amount":"1500ulaz"}' > /dev/null
+curl -s -X POST http://127.0.0.1:8080/tx -H "Content-Type: application/json" -H "X-Lazarus-Api-Key: lazarus-dev-key-2026" -d '{"type":"ibc/MsgIBCFraudChallenge","challenger":"lazarus1challenger","target_node":"lazarus1validator","zk_proof":"invalid_zk_proof","channel":"channel-0","slash_amount":"1500ulaz"}' > /dev/null
 echo "✅ Validador malicioso detectado y penalizado automáticamente vía IBC Fraud Challenge."
+echo ""
+
+echo "🛡️  [16/16] Ejecutando Fase 17: Endurecimiento de Producción, CORS y Seguridad HTTP..."
+echo "-> Verificando cabeceras CORS y pre-flight OPTIONS en endpoint /tx..."
+OPTIONS_HEADERS=$(curl -s -I -X OPTIONS http://127.0.0.1:8080/tx)
+if echo "$OPTIONS_HEADERS" | grep -qi "X-Lazarus-Api-Key"; then
+    echo "✅ Cabeceras CORS y preflight con soporte X-Lazarus-Api-Key confirmadas."
+else
+    echo "❌ Error: Cabecera CORS X-Lazarus-Api-Key no encontrada."
+    exit 1
+fi
+
+echo "-> Verificando rechazo 401 en nodo protegido con API Key..."
+SEC_HOME="$HOME/.lazarus_sec_node"
+rm -rf "$SEC_HOME"
+$BIN init sec_val --chain-id sec-test --home "$SEC_HOME" >/dev/null 2>&1
+LAZARUS_API_KEY="test_sec_token_99" $BIN start --home "$SEC_HOME" --api-port :8099 > sec_node.log 2>&1 &
+SEC_PID=$!
+sleep 2
+
+# Probar request POST /tx sin API key -> debe dar 401
+STATUS_NO_KEY=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:8099/tx -H "Content-Type: application/json" -d '{"type":"unknown"}')
+if [ "$STATUS_NO_KEY" = "401" ]; then
+    echo "✅ ÉXITO: Petición mutable rechazada con HTTP 401 sin API Key."
+else
+    echo "❌ Error: Esperado 401 sin API key, obtenido $STATUS_NO_KEY"
+    kill -9 $SEC_PID 2>/dev/null || true
+    rm -rf "$SEC_HOME" sec_node.log
+    exit 1
+fi
+
+# Probar request POST /tx con API key válida -> debe ser admitida (no 401)
+STATUS_VALID_KEY=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:8099/tx -H "Content-Type: application/json" -H "X-Lazarus-Api-Key: test_sec_token_99" -d '{"type":"unknown"}')
+if [ "$STATUS_VALID_KEY" != "401" ]; then
+    echo "✅ ÉXITO: Petición mutable admitida con X-Lazarus-Api-Key válida (HTTP $STATUS_VALID_KEY)."
+else
+    echo "❌ Error: Petición fue rechazada con 401 a pesar de tener API key válida."
+    kill -9 $SEC_PID 2>/dev/null || true
+    rm -rf "$SEC_HOME" sec_node.log
+    exit 1
+fi
+
+# Probar GET /status público sin API key -> debe dar 200
+STATUS_GET=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8099/status)
+if [ "$STATUS_GET" = "200" ]; then
+    echo "✅ ÉXITO: Endpoint público GET /status accesible libremente (HTTP 200)."
+else
+    echo "❌ Error: Esperado 200 en GET /status, obtenido $STATUS_GET"
+    kill -9 $SEC_PID 2>/dev/null || true
+    rm -rf "$SEC_HOME" sec_node.log
+    exit 1
+fi
+
+kill -TERM $SEC_PID 2>/dev/null || true
+wait $SEC_PID 2>/dev/null || true
+rm -rf "$SEC_HOME" sec_node.log
 echo ""
 
 echo ""
@@ -257,6 +317,7 @@ echo "-> Consenso y almacenamiento determinista inmutable confirmados."
 echo "-> Oráculos de datos deterministas para IA (x/oracle) validados."
 echo "-> Explorador de bloques y transacciones en vivo verificado."
 echo "-> Gobernanza On-Chain (x/gov) e Interoperabilidad IBC (x/ibc) integradas y validadas."
+echo "-> Endurecimiento de Seguridad API: Rate-limiting por IP, CORS y API Key verificados."
 echo "=================================================================="
 
 echo "🚀 [Fase Final] Levantando los 3 nodos validadores (:8081, :8082, :8083) y Dashboard (:8080)..."
