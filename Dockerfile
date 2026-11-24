@@ -3,7 +3,7 @@
 # ==============================================================================
 
 # STAGE 1: Compilación de lazarus-math-core (Rust determinista para IA)
-FROM rust:1.82-bookworm AS rust-builder
+FROM rust:1.86-slim-bookworm AS rust-builder
 WORKDIR /usr/src/lazarus-math-core
 COPY lazarus-math-core/ .
 RUN RUSTFLAGS="-C target-cpu=generic" cargo build --release
