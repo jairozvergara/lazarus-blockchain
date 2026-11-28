@@ -3,6 +3,7 @@ package keeper
 import (
 	"reflect"
 	"testing"
+	"lazarus/x/computation/types"
 )
 
 func TestMathBridge_ComputeDeterministicNormalization(t *testing.T) {
@@ -157,4 +158,46 @@ func TestMathBridge_CalculateRoyaltiesDynamic(t *testing.T) {
 		t.Fatalf("expected 750/200/50, got %d/%d/%d", c, v, tr)
 	}
 }
+
+func TestMathBridge_ZKProofsAndAggregation(t *testing.T) {
+	bridge := NewMathBridge()
+
+	// 1. Generate Proof 1
+	inputs1 := []int64{1 << 32, 2 << 32}
+	proof1, proof1JSON, err := bridge.GenerateZKShardProof(1, 100<<32, 8, inputs1)
+	if err != nil || proof1 == nil {
+		t.Fatalf("GenerateZKShardProof 1 failed: %v", err)
+	}
+
+	valid1, err := bridge.VerifyZKShardProof(proof1JSON)
+	if err != nil || !valid1 {
+		t.Fatalf("VerifyZKShardProof 1 failed: %v", err)
+	}
+
+	// 2. Generate Proof 2
+	inputs2 := []int64{3 << 32, 4 << 32}
+	proof2, proof2JSON, err := bridge.GenerateZKShardProof(2, 200<<32, 8, inputs2)
+	if err != nil || proof2 == nil {
+		t.Fatalf("GenerateZKShardProof 2 failed: %v", err)
+	}
+
+	valid2, err := bridge.VerifyZKShardProof(proof2JSON)
+	if err != nil || !valid2 {
+		t.Fatalf("VerifyZKShardProof 2 failed: %v", err)
+	}
+
+	// 3. Aggregate Proofs
+	proofs := []*types.ZKShardProof{proof1, proof2}
+	recProofJSON, err := bridge.AggregateZKProofs(proofs)
+	if err != nil || recProofJSON == "" {
+		t.Fatalf("AggregateZKProofs failed: %v", err)
+	}
+
+	// 4. Verify Recursive Proof
+	validRec, err := bridge.VerifyRecursiveProof(recProofJSON)
+	if err != nil || !validRec {
+		t.Fatalf("VerifyRecursiveProof failed: %v", err)
+	}
+}
+
 

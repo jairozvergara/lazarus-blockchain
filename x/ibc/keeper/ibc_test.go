@@ -1,6 +1,7 @@
 package keeper
 
 import (
+	"encoding/json"
 	"testing"
 
 	storetypes "cosmossdk.io/store/types"
@@ -105,3 +106,87 @@ func TestIBC_Federation_Lifecycle(t *testing.T) {
 		t.Fatalf("Esperado saldo receptor local 5000ulaz, obtenido %d", receiverBal)
 	}
 }
+
+func TestIBC_Inference_Lifecycle(t *testing.T) {
+	t.Setenv("LAZARUS_HOME", t.TempDir())
+
+	tokenKey := storetypes.NewKVStoreKey("token")
+	tk := tokenkeeper.NewKeeper(nil, tokenKey)
+	ibcKeeper := NewKeeper("ibc", tk)
+	msgServer := NewMsgServerImpl(ibcKeeper)
+	var ctx sdk.Context
+
+	// 1. Send Inference Packet
+	sender := "lazarus1sender_e2e"
+	channel := "channel-0"
+	modelHash := "sha256:abcd1234efgh5678"
+	inputs := []int64{100 << 32, 200 << 32, 300 << 32} // Q32.32 dummy data
+
+	sendMsg := types.NewMsgIBCInference(sender, channel, modelHash, inputs)
+	err := msgServer.IBCInference(ctx, sendMsg)
+	if err != nil {
+		t.Fatalf("Fallo al enviar MsgIBCInference: %v", err)
+	}
+
+	packets := ibcKeeper.GetPackets()
+	if len(packets) != 1 {
+		t.Fatalf("Esperado 1 paquete, obtenidos %d", len(packets))
+	}
+	pkt := packets[0]
+	if pkt.Status != "COMMITTED" {
+		t.Fatalf("Estado esperado COMMITTED, obtenido %s", pkt.Status)
+	}
+
+	// 2. Simular recepción en la misma cadena como si fuera contraparte para ver la ejecución
+	recvMsg := types.NewMsgRecvPacket("relayer", pkt.Data)
+	recvMsg.ChannelID = channel
+	recvMsg.Sequence = pkt.Sequence
+
+	err = msgServer.RecvPacket(ctx, recvMsg)
+	if err != nil {
+		t.Fatalf("Fallo en MsgRecvPacket para Inferencia: %v", err)
+	}
+
+	// 3. Validar que el ACK tenga el zk_proof y status success
+	pktConfirmed, _ := ibcKeeper.GetPacket(channel, pkt.Sequence)
+	if pktConfirmed.Status != "RECEIVED" {
+		t.Fatalf("Esperado estado RECEIVED, obtenido %s", pktConfirmed.Status)
+	}
+
+	ack := pktConfirmed.Acknowledgement
+	if ack == "AQ==" {
+		t.Fatalf("Se esperaba un payload JSON en el ACK, no el default AQ==")
+	}
+
+	// Verificar que el ACK sea válido
+	var ackData map[string]interface{}
+	if err := json.Unmarshal([]byte(ack), &ackData); err != nil {
+		t.Fatalf("ACK no es JSON: %v", err)
+	}
+
+	if ackData["status"] != "success" {
+		t.Fatalf("Esperado status success, obtenido %v", ackData["status"])
+	}
+
+	if ackData["zk_proof"] == nil || ackData["zk_proof"] == "" || ackData["zk_proof"] == "error_zk" {
+		t.Fatalf("Prueba ZK no fue generada correctamente, valor: %v", ackData["zk_proof"])
+	}
+
+	// El relayer mandaría MsgAcknowledgePacket a la origen...
+	ackMsg := &types.MsgAcknowledgePacket{
+		Relayer: "relayer",
+		ChannelID: channel,
+		Sequence: pkt.Sequence,
+		Acknowledgement: ack,
+	}
+	err = msgServer.AcknowledgePacket(ctx, ackMsg)
+	if err != nil {
+		t.Fatalf("Fallo al procesar AcknowledgePacket: %v", err)
+	}
+
+	pktAcked, _ := ibcKeeper.GetPacket(channel, pkt.Sequence)
+	if pktAcked.Status != "ACKNOWLEDGED" {
+		t.Fatalf("Esperado estado ACKNOWLEDGED, obtenido %s", pktAcked.Status)
+	}
+}
+

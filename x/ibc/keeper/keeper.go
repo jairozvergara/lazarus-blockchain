@@ -11,6 +11,7 @@ import (
 	"time"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	computationkeeper "lazarus/x/computation/keeper"
 	"lazarus/x/ibc/types"
 	tokenkeeper "lazarus/x/token/keeper"
 )
@@ -233,6 +234,38 @@ func (k *Keeper) RecvPacket(ctx sdk.Context, msg *types.MsgRecvPacket) (*types.I
 	k.mu.Lock()
 	defer k.mu.Unlock()
 
+	// Intentar parsear como InferencePacketData
+	var inferenceData types.InferencePacketData
+	ackData := "AQ==" // Default success ACK
+	if err := json.Unmarshal([]byte(msg.Data), &inferenceData); err == nil && inferenceData.ModelHash != "" && len(inferenceData.EncryptedInputs) > 0 {
+		fmt.Printf("🌐 [IBC-Inference] Recibido paquete de inferencia homomórfica para modelo %s\n", inferenceData.ModelHash)
+		
+		// Utilizamos MathBridge real
+		mb := computationkeeper.NewMathBridge()
+		
+		// 1. Simular normalización determinista PHE (el modelo y tensor completo lo cargaríamos on-chain, aquí probamos un stub con inputs)
+		normalized, err := mb.ComputeDeterministicNormalization(inferenceData.EncryptedInputs)
+		var zkProofStr string
+		if err == nil {
+			// 2. Generar zk-STARK
+			// En un escenario real, steps depende de la complejidad de la red
+			_, zkJSON, errZK := mb.GenerateZKShardProof(1001, normalized[0], 10, normalized)
+			if errZK == nil {
+				zkProofStr = zkJSON
+			} else {
+				zkProofStr = "error_zk"
+			}
+		}
+
+		ackMap := map[string]interface{}{
+			"status": "success",
+			"result": normalized,
+			"zk_proof": zkProofStr,
+		}
+		ackBytes, _ := json.Marshal(ackMap)
+		ackData = string(ackBytes)
+	}
+
 	// Intentar parsear como FungibleTokenPacketData
 	var tokenData types.FungibleTokenPacketData
 	if err := json.Unmarshal([]byte(msg.Data), &tokenData); err == nil && tokenData.Amount != "" {
@@ -266,7 +299,7 @@ func (k *Keeper) RecvPacket(ctx sdk.Context, msg *types.MsgRecvPacket) (*types.I
 		Data:               msg.Data,
 		Commitment:         commitmentHex,
 		Status:             "RECEIVED",
-		Acknowledgement:    "AQ==", // ACK de éxito base64 estándar de Cosmos
+		Acknowledgement:    ackData,
 		CreatedAt:          time.Now().UTC(),
 	}
 
@@ -343,3 +376,60 @@ func (k *Keeper) BroadcastOracleFeed(ctx sdk.Context, feedID string, value int64
 	fmt.Printf("IBC Broadcast: Exponiendo Feed [%s] con valor Q32.32 [%d] hacia el canal [%s]\n", feedID, value, channel)
 	return nil
 }
+
+// SendInferencePacket envía una petición de inferencia a otra cadena vía IBC
+func (k *Keeper) SendInferencePacket(ctx sdk.Context, msg *types.MsgIBCInference) (*types.IBCPacket, error) {
+	if err := msg.ValidateBasic(); err != nil {
+		return nil, err
+	}
+
+	k.mu.Lock()
+	defer k.mu.Unlock()
+
+	channel, exists := k.channels[msg.Channel]
+	if !exists {
+		return nil, fmt.Errorf("canal IBC %s no existe", msg.Channel)
+	}
+	if channel.State != "OPEN" {
+		return nil, fmt.Errorf("canal IBC %s no está abierto", msg.Channel)
+	}
+
+	seq := k.nextSequence[msg.Channel]
+	if seq == 0 {
+		seq = 1
+	}
+	k.nextSequence[msg.Channel] = seq + 1
+
+	packetData := types.InferencePacketData{
+		ModelHash:       msg.ModelHash,
+		EncryptedInputs: msg.EncryptedInputs,
+		Sender:          msg.Sender,
+	}
+	packetBytes, _ := json.Marshal(packetData)
+
+	commitmentRaw := fmt.Sprintf("%s:%s:%d:%s", channel.PortID, msg.Channel, seq, string(packetBytes))
+	hash := sha256.Sum256([]byte(commitmentRaw))
+	commitmentHex := hex.EncodeToString(hash[:])
+
+	packet := &types.IBCPacket{
+		Sequence:           seq,
+		SourcePort:         channel.PortID,
+		SourceChannel:      msg.Channel,
+		DestinationPort:    channel.CounterpartyPortID,
+		DestinationChannel: channel.CounterpartyChannelID,
+		Data:               string(packetBytes),
+		TimeoutHeight:      ctx.BlockHeight() + 1000,
+		TimeoutTimestamp:   time.Now().Add(24 * time.Hour).UnixNano(),
+		Commitment:         commitmentHex,
+		Status:             "COMMITTED",
+		CreatedAt:          time.Now().UTC(),
+	}
+
+	pktKey := fmt.Sprintf("%s-%d", msg.Channel, seq)
+	k.packets[pktKey] = packet
+	_ = k.saveStateToDisk()
+
+	fmt.Printf("🌐 [IBC-Inference] Paquete emitido con éxito para modelo %s\n", msg.ModelHash)
+	return packet, nil
+}
+

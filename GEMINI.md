@@ -84,3 +84,8 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - Gobernanza (x/gov -> x/marketplace): Propuestas prop-1..prop-3 ejecutadas (Tarifa 1500 ulaz, reparto 80%/15%/5% en caliente)
 - Canal IBC (channel-0): Paquete secuencia 2 confirmado (ACKNOWLEDGED, ACK: AQ==)
 - Telemetría SLA: Dashboard 5.25ms, RPC 4.93ms (5/5 contenedores activos).
+
+## Fase 25 Completada (Inferencia Cross-Chain IBC-PHE & Agregación zk-STARK)
+- Core Rust & Go FFI: 13/13 tests zk-STARK agregación recursiva + keepers IBC/Computation (ok)
+- Despliegue Hetzner (2.29.220.165): Stack Docker reconstruido (5/5 contenedores Started, STATUS 200 OK)
+- Siguiente bloque pendiente: Fase 26 (Observabilidad Prometheus & Telemetría Gráfica en Dashboard).

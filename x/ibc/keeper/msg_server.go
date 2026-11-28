@@ -12,6 +12,7 @@ type MsgServer interface {
 	IBCTransfer(ctx sdk.Context, msg *types.MsgIBCTransfer) error
 	IBCModelSettlement(ctx sdk.Context, msg *types.MsgIBCModelSettlement) error
 	IBCFraudChallenge(ctx sdk.Context, msg *types.MsgIBCFraudChallenge) error
+	IBCInference(ctx sdk.Context, msg *types.MsgIBCInference) error
 	AcknowledgePacket(ctx sdk.Context, msg *types.MsgAcknowledgePacket) error
 }
 
@@ -22,6 +23,12 @@ type msgServer struct {
 func NewMsgServerImpl(keeper *Keeper) MsgServer {
 	return &msgServer{keeper: keeper}
 }
+
+func (ms *msgServer) IBCInference(ctx sdk.Context, msg *types.MsgIBCInference) error {
+	_, err := ms.keeper.SendInferencePacket(ctx, msg)
+	return err
+}
+
 
 func (ms *msgServer) SendPacket(ctx sdk.Context, msg *types.MsgSendPacket) error {
 	fmt.Printf("Sending IBC packet over %s with ZK Proof\n", msg.Channel)

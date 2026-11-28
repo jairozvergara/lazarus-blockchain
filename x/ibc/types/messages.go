@@ -152,3 +152,32 @@ func (msg *MsgIBCFraudChallenge) ValidateBasic() error {
 	}
 	return nil
 }
+
+type InferencePacketData struct {
+	ModelHash       string  `json:"model_hash"`
+	EncryptedInputs []int64 `json:"encrypted_inputs"`
+	Sender          string  `json:"sender"`
+}
+
+type MsgIBCInference struct {
+	Sender          string  `json:"sender"`
+	Channel         string  `json:"channel"`
+	ModelHash       string  `json:"model_hash"`
+	EncryptedInputs []int64 `json:"encrypted_inputs"`
+}
+
+func NewMsgIBCInference(sender, channel, modelHash string, inputs []int64) *MsgIBCInference {
+	return &MsgIBCInference{
+		Sender:          sender,
+		Channel:         channel,
+		ModelHash:       modelHash,
+		EncryptedInputs: inputs,
+	}
+}
+
+func (msg *MsgIBCInference) ValidateBasic() error {
+	if msg.Sender == "" || msg.Channel == "" || msg.ModelHash == "" || len(msg.EncryptedInputs) == 0 {
+		return errors.New("invalid MsgIBCInference")
+	}
+	return nil
+}
