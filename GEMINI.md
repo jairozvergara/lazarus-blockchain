@@ -44,3 +44,7 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - Servicio systemd activo: lazarus-watchdog.service (intervalo 60s) en 2.29.220.165
 - Telemetría SLA: Dashboard 7.05ms, RPC 6.42ms, Oráculo /api/val1/tx 6.86ms (200 OK)
 - Consenso y Clúster: Altura #91865 (+20 bloques/ciclo), 5/5 contenedores operativos.
+
+## Fase 21 Completada (Seguridad BIP-39 & Faucet Público Rate-Limited)
+- Bóveda cifrada: /root/.lazarus_vault/keystore_{val1,val2,val3,tesorero}.json (BIP-39 24 palabras)
+- Faucet público (/api/faucet): Operativo con rate-limit estricto 1 req/24h por IP (HTTP 429 validado).

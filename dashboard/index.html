@@ -101,6 +101,7 @@
             <button id="btn-wasm" style="background-color: #8957e5; color: white;" onclick="triggerWasm()">⚙️ Deploy WASM</button>
             <button id="btn-ibc" style="background-color: #f1c40f; color: black;" onclick="triggerIbc()">🌉 Transfer IBC</button>
             <button id="btn-fraud-challenge" style="background-color: var(--accent-red); color: white;" onclick="triggerFraudChallenge()">⚔️ ZK Fraud Challenge</button>
+            <button id="btn-faucet" style="background-color: #1f6feb; color: white;" onclick="triggerFaucet()">🚰 Faucet Público</button>
         </div>
     </div>
     
@@ -609,6 +610,40 @@
             } catch (e) {
                 console.error("Error en triggerFraudChallenge:", e);
                 alert("Fallo la conexión con el validador 1");
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function triggerFaucet() {
+            const btn = document.getElementById('btn-faucet');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch(`/api/faucet`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                if (res.status === 429) {
+                    alert(`Error 429: Rate limit excedido. Máximo 1 solicitud cada 24h por IP.`);
+                    return;
+                }
+                
+                if (!res.ok) {
+                    alert(`Error del servidor Faucet: HTTP ${res.status}`);
+                    return;
+                }
+                
+                const data = await res.json();
+                if (data.status === "SUCCESS") {
+                    alert(`Faucet exitoso: ${data.message}. TxHash: ${data.tx_hash}`);
+                } else {
+                    alert(`Error en Faucet: ${data.error || 'Desconocido'}`);
+                }
+                await fetchExplorerData();
+            } catch (e) {
+                console.error("Error en triggerFaucet:", e);
+                alert("Fallo la conexión con el Faucet");
             } finally {
                 if (btn) btn.disabled = false;
             }
