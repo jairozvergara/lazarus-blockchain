@@ -67,6 +67,7 @@ type LazarusApp struct {
 	OracleMsgServer      oraclekeeper.MsgServer
 	WasmMsgServer        wasmkeeper.MsgServer
 	IbcMsgServer         ibckeeper.MsgServer
+	GovMsgServer         govkeeper.MsgServer
 	TxHandler            *TxHandler
 }
 
@@ -112,6 +113,7 @@ func NewLazarusApp(
 	oracleMsgServer := oraclekeeper.NewMsgServerImpl(oracleKeeper)
 	wasmMsgServer := wasmkeeper.NewMsgServerImpl(wasmKeeper)
 	ibcMsgServer := ibckeeper.NewMsgServerImpl(ibcKeeper)
+	govMsgServer := govkeeper.NewMsgServer(govKeeper)
 
 	lazarusApp := &LazarusApp{
 		BasicManager:         &basicManager,
@@ -135,6 +137,7 @@ func NewLazarusApp(
 		OracleMsgServer:      oracleMsgServer,
 		WasmMsgServer:        wasmMsgServer,
 		IbcMsgServer:         ibcMsgServer,
+		GovMsgServer:         govMsgServer,
 	}
 
 	lazarusApp.TxHandler = NewTxHandler(lazarusApp)

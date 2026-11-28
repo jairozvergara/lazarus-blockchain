@@ -112,6 +112,47 @@ func SetupRouter(dashboardDir, val1URL, val2URL, val3URL string) (http.Handler, 
 		return nil, err
 	}
 
+	registerDirect := func(pattern, targetPath string) error {
+		u, err := url.Parse(val1URL)
+		if err != nil {
+			return fmt.Errorf("URL inválida %q: %w", val1URL, err)
+		}
+		proxy := httputil.NewSingleHostReverseProxy(u)
+		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, HEAD")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Lazarus-Api-Key, Cache-Control, X-Requested-With")
+			w.Header().Set("Access-Control-Expose-Headers", "Content-Type, Authorization, X-Lazarus-Api-Key")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			reqCopy := r.Clone(r.Context())
+			reqCopy.Host = u.Host
+			if (r.URL.Path == "/tx" || r.URL.Path == "/api/tx") && r.Method == http.MethodGet {
+				reqCopy.URL.Path = "/explorer/txs"
+			} else {
+				reqCopy.URL.Path = targetPath
+			}
+			reqCopy.URL.RawPath = ""
+			proxy.ServeHTTP(w, reqCopy)
+		})
+		mux.Handle(pattern, handler)
+		return nil
+	}
+
+	_ = registerDirect("/tx", "/tx")
+	_ = registerDirect("/api/tx", "/tx")
+	_ = registerDirect("/rpc/tx", "/tx")
+	_ = registerDirect("/rpc", "/status")
+	_ = registerDirect("/rpc/", "/status")
+	_ = registerDirect("/api", "/status")
+	_ = registerDirect("/contracts", "/wasm/contracts")
+	_ = registerDirect("/contratos", "/wasm/contracts")
+	_ = registerDirect("/wasm/contracts", "/wasm/contracts")
+	_ = registerDirect("/validators", "/p2p/peers")
+	_ = registerDirect("/validadores", "/p2p/peers")
+
 	absDir, err := filepath.Abs(dashboardDir)
 	if err != nil {
 		absDir = dashboardDir

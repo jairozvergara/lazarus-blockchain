@@ -93,7 +93,7 @@
         <h1>LAZARUS <span class="badge cyan">$LAZARUSD</span></h1>
         <button class="badge" onclick="showDiagnostic()" style="cursor: pointer; border: none;">Testnet Multi-Validador</button>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <input id="api-key-input" type="password" placeholder="X-Lazarus-Api-Key" value="lazarus-dev-key-2026"
+            <input id="api-key-input" type="password" placeholder="X-Lazarus-Api-Key" value="LazarusProd_2026_ClaveSegura"
                    style="background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-color); padding: 8px 12px; border-radius: 6px; font-size: 0.85em; width: 160px;"
                    onchange="setApiKey(this.value)" title="Clave de API para autenticar peticiones mutables en producción">
             <button id="btn-inference" onclick="triggerInference()">🚀 Disparar Inferencia B2B</button>
@@ -188,22 +188,30 @@
         const API_URLS = {
             val1: '/api/val1',
             val2: '/api/val2',
-            val3: '/api/val3'
+            val3: '/api/val3',
+            rpc: '/rpc',
+            tx: '/tx'
         };
 
-        const DEFAULT_API_KEY = 'lazarus-dev-key-2026';
+        const DEFAULT_API_KEY = 'LazarusProd_2026_ClaveSegura';
 
         function getStoredApiKey() {
             try {
-                return localStorage.getItem('lazarus_api_key') || DEFAULT_API_KEY;
+                const stored = localStorage.getItem('lazarus_api_key');
+                if (!stored || stored === 'lazarus-dev-key-2026') {
+                    localStorage.setItem('lazarus_api_key', DEFAULT_API_KEY);
+                    return DEFAULT_API_KEY;
+                }
+                return stored;
             } catch (e) {
                 return DEFAULT_API_KEY;
             }
         }
 
-        // Inicialización inmediata en localStorage si no existe
+        // Inicialización inmediata en localStorage si no existe o si tenía clave dev antigua
         try {
-            if (!localStorage.getItem('lazarus_api_key')) {
+            const current = localStorage.getItem('lazarus_api_key');
+            if (!current || current === 'lazarus-dev-key-2026') {
                 localStorage.setItem('lazarus_api_key', DEFAULT_API_KEY);
             }
         } catch (e) {}

@@ -17,6 +17,8 @@ import (
 	slashingcli "lazarus/x/slashing/client/cli"
 	oraclecli "lazarus/x/oracle/client/cli"
 	wasmcli "lazarus/x/wasm/client/cli"
+	govcli "lazarus/x/gov/client/cli"
+	ibccli "lazarus/x/ibc/client/cli"
 )
 
 type NodeKey struct {
@@ -185,13 +187,13 @@ func main() {
 		Use:   "tx",
 		Short: "Comandos de envío de transacciones de la red LAZARUS",
 	}
-	txCmd.AddCommand(tokencli.GetTxCmd(), computationcli.GetTxCmd(), marketplacecli.GetTxCmd(), slashingcli.GetTxCmd(), oraclecli.GetTxCmd(), wasmcli.GetTxCmd())
+	txCmd.AddCommand(tokencli.GetTxCmd(), computationcli.GetTxCmd(), marketplacecli.GetTxCmd(), slashingcli.GetTxCmd(), oraclecli.GetTxCmd(), wasmcli.GetTxCmd(), govcli.GetTxCmd(), ibccli.GetTxCmd())
 
 	queryCmd := &cobra.Command{
 		Use:   "query",
 		Short: "Comandos de consulta y auditoría para el estado de la red",
 	}
-	queryCmd.AddCommand(tokencli.GetQueryCmd(), computationcli.GetQueryCmd(), marketplacecli.GetQueryCmd(), slashingcli.GetQueryCmd(), oraclecli.GetQueryCmd(), wasmcli.GetQueryCmd())
+	queryCmd.AddCommand(tokencli.GetQueryCmd(), computationcli.GetQueryCmd(), marketplacecli.GetQueryCmd(), slashingcli.GetQueryCmd(), oraclecli.GetQueryCmd(), wasmcli.GetQueryCmd(), govcli.GetQueryCmd(), ibccli.GetQueryCmd())
 
 	versionCmd := &cobra.Command{
 		Use:   "version",

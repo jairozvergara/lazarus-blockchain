@@ -102,6 +102,8 @@ services:
       - lazarus-net
     ports:
       - "8080:8080"
+    volumes:
+      - ./dashboard:/root/dashboard:ro
     environment:
       - VAL1_URL=http://validator1:8081
       - VAL2_URL=http://validator2:8082

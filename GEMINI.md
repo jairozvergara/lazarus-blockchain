@@ -18,3 +18,8 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
    - **Fase 1 (Activa):** Implementar `lazarus-math-core` en Rust (estructura `LazarusTensor` con Q32.32 y normalización determinista) + puente **CGO/FFI** hacia el backend en Go.
    - **Fase 2 (Siguiente):** Estructurar el módulo Proto/Cosmos-SDK del Marketplace PHE (`EncryptedModelAsset`) y tokenomics de `$LAZARUSD`.
 4. **REPORTES BREVES:** Al terminar cada tarea, entrega únicamente: (a) archivos creados/modificados, (b) salida de compilación/tests y (c) siguiente bloque técnico a ejecutar.
+
+## Fase 18 Completada (Testnet Pública, SSL y Dashboard 200 OK)
+- VPS Hetzner: lazarus-node-01 (2.29.220.165)
+- Dominios HTTPS activos: https://lazarusnode.com y https://rpc.lazarusnode.com
+- Validación E2E: 23/23 endpoints y botones del dashboard operativos (200 OK) con CORS y TLS.

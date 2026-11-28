@@ -181,4 +181,32 @@ func TestProxyRouter(t *testing.T) {
 			t.Errorf("Esperado 404 para api desconocida, obtenido %d", resp.StatusCode)
 		}
 	})
+
+	// Prueba 8: Proxy directo /rpc -> status de val1
+	t.Run("Proxy Direct /rpc", func(t *testing.T) {
+		resp, err := client.Get(proxyServer.URL + "/rpc")
+		if err != nil {
+			t.Fatalf("GET /rpc falló: %v", err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("Esperado 200 en /rpc, obtenido %d", resp.StatusCode)
+		}
+	})
+
+	// Prueba 9: Proxy directo POST /tx -> val1
+	t.Run("Proxy Direct POST /tx", func(t *testing.T) {
+		payload := `{"type":"marketplace/MsgExecuteInference"}`
+		req, _ := http.NewRequest(http.MethodPost, proxyServer.URL+"/tx", strings.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Lazarus-Api-Key", "LazarusProd_2026_ClaveSegura")
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("POST /tx falló: %v", err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("Esperado 200 en POST /tx, obtenido %d", resp.StatusCode)
+		}
+	})
 }

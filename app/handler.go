@@ -15,6 +15,7 @@ import (
 	oracletypes "lazarus/x/oracle/types"
 	wasmtypes "lazarus/x/wasm/types"
 	ibctypes "lazarus/x/ibc/types"
+	govtypes "lazarus/x/gov/types"
 )
 
 // TxResult representa el recibo de ejecución de una transacción en el ledger
@@ -360,6 +361,62 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 		} else {
 			result.Data = map[string]string{"status": "challenge_rejected_valid_proof"}
 		}
+
+	case "gov/MsgSubmitProposal":
+		var msg govtypes.MsgSubmitProposal
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgSubmitProposal: %v", err)
+		}
+		if err := th.app.GovMsgServer.SubmitProposal(msg); err != nil {
+			return nil, err
+		}
+		result.Data = map[string]string{"status": "proposal submitted", "title": msg.Title, "proposer": msg.Proposer}
+
+	case "gov/MsgVote":
+		var msg govtypes.MsgVote
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgVote: %v", err)
+		}
+		if err := th.app.GovMsgServer.Vote(msg); err != nil {
+			return nil, err
+		}
+		result.Data = map[string]string{"status": "vote recorded", "proposal_id": msg.ProposalID, "voter": msg.Voter, "option": msg.Option}
+
+	case "ibc/MsgSendPacket":
+		var msg struct {
+			Sender  string `json:"sender"`
+			Channel string `json:"channel"`
+			Data    string `json:"data"`
+			ZKProof string `json:"zk_proof"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgSendPacket: %v", err)
+		}
+		sendMsg := ibctypes.NewMsgSendPacket(msg.Sender, msg.Channel, msg.Data, msg.ZKProof)
+		if err := sendMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		if err := th.app.IbcMsgServer.SendPacket(ctx, sendMsg); err != nil {
+			return nil, err
+		}
+		result.Data = map[string]string{"status": "packet sent", "channel": msg.Channel, "sender": msg.Sender}
+
+	case "ibc/MsgRecvPacket":
+		var msg struct {
+			Relayer string `json:"relayer"`
+			Data    string `json:"data"`
+		}
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgRecvPacket: %v", err)
+		}
+		recvMsg := ibctypes.NewMsgRecvPacket(msg.Relayer, msg.Data)
+		if err := recvMsg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		if err := th.app.IbcMsgServer.RecvPacket(ctx, recvMsg); err != nil {
+			return nil, err
+		}
+		result.Data = map[string]string{"status": "packet received", "relayer": msg.Relayer}
 
 	default:
 		return nil, fmt.Errorf("tipo de transacción desconocido: %s", genericTx.Type)
