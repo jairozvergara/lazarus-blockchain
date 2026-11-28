@@ -1,0 +1,37 @@
+{
+  "chain_id": "lazarus-mainnet-1",
+  "assets": [
+    {
+      "description": "The native staking and utility token of the Lazarus Blockchain (Deterministic Computation Ledger).",
+      "denom_units": [
+        {
+          "denom": "ulaz",
+          "exponent": 0,
+          "aliases": ["micro-lazarus"]
+        },
+        {
+          "denom": "LAZ",
+          "exponent": 6,
+          "aliases": ["lazarus"]
+        }
+      ],
+      "base": "ulaz",
+      "name": "Lazarus",
+      "display": "LAZ",
+      "symbol": "LAZ",
+      "logo_URIs": {
+        "png": "https://lazarusnode.com/assets/lazarus-logo.png",
+        "svg": "https://lazarusnode.com/assets/lazarus-logo.svg"
+      },
+      "coingecko_id": "lazarus",
+      "keywords": [
+        "staking",
+        "ai",
+        "zk-stark",
+        "phe",
+        "homomorphic",
+        "computation"
+      ]
+    }
+  ]
+}

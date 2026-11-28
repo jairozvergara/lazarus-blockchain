@@ -109,6 +109,11 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - Commit y etiqueta `v1.0.0-mainnet` empujados a repositorio de control de origen, listos para lanzamiento global.
 - Cero deuda técnica, 100% SLA cumplido (5/5 Contenedores).
 
+## Fase 32 Completada (Vesting Account, Tesorería Multisig & DEX/IBC Readiness)
+- Validación Vesting: Cuenta del fundador (`lazarus1hxtzptq5l63v7xah32avf3cvly3ldx0nyfj44k`) acepta delegaciones de staking pero rechaza transferencias on-chain (100% de tokens bloqueados).
+- Tesorería Multisig (2/3): Simulación de gasto administrativo exitosa (`lazarus1whj6lu9egfd4qtql4l652hp57zcm8cl9qxfs6g`) confirmando seguridad multifirma BFT en bloque #91942.
+- DEX Readiness: Configuración de IBC Relayer (Hermes) en `mainnet/hermes_config.toml` y manifiesto de activo `mainnet/asset_manifest.json` preparados para pool LAZARUSD/USDC en Osmosis.
+
 ## MAINNET LIVE (lazarus-mainnet-1)
 - Red activa en producción: lazarus-mainnet-1 en 2.29.220.165 (https://lazarusnode.com y https://rpc.lazarusnode.com)
 - Consenso: 3/3 validadores sincronizados bajo genesis-mainnet-1.json y llaves BIP-39 preservadas
