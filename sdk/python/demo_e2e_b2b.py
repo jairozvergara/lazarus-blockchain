@@ -1,5 +1,3 @@
-import urllib3
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #!/usr/bin/env python3
 """
 LAZARUS B2B - Demostración de Circuito End-to-End de Inferencia Homomórfica

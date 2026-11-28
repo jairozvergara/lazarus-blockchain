@@ -357,8 +357,7 @@ class LazarusClient:
                     url=url,
                     json=json_data,
                     headers=req_headers,
-                    timeout=timeout,
-                    verify=False
+                    timeout=timeout
                 )
                 try:
                     res_json = res.json()
