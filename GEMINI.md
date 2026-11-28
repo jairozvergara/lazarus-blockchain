@@ -28,3 +28,19 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - Prueba de carga: 100 tx en 20 hilos contra https://rpc.lazarusnode.com (0 fallos)
 - Consenso: Avance de bloque #91638 a #91644 (+6 bloques sin bifurcaciones)
 - Telemetría Hetzner: CPU pico 3.24% (lazarus-val1), RAM 24.72 MiB (0.32%), sin fugas CGO/Rust.
+
+## Fase 20 Completada (Cierre de Producción 24/7: SLA Watchdog & Auto-Recuperación)
+- Script de monitoreo: `/opt/lazarus-blockchain/scripts/sla_watchdog.sh` (intervalo de 60s)
+- Servicio systemd: `lazarus-watchdog.service` (activo y habilitado en arranque)
+- SLA Verificado:
+  - https://lazarusnode.com (200 OK, ~10ms latencia)
+  - https://rpc.lazarusnode.com (200 OK, ~5-30ms latencia)
+  - Consenso determinista: Verificación y registro continuo de incremento de bloques
+  - Oráculos /api/val1/tx (200 OK, ~6ms latencia)
+  - Auto-recuperación Docker: Supervisión activa de los 5 contenedores del clúster con auto-restart en fallos.
+
+
+## Fase 20 Completada (SLA Watchdog 24/7 & Producción Activa)
+- Servicio systemd activo: lazarus-watchdog.service (intervalo 60s) en 2.29.220.165
+- Telemetría SLA: Dashboard 7.05ms, RPC 6.42ms, Oráculo /api/val1/tx 6.86ms (200 OK)
+- Consenso y Clúster: Altura #91865 (+20 bloques/ciclo), 5/5 contenedores operativos.
