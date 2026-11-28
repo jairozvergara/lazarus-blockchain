@@ -35,7 +35,7 @@ func TestProxyRouter(t *testing.T) {
 	val2Server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/metrics" {
 			w.WriteHeader(http.StatusOK)
-			w.Write([]byte("lazarus_phe_latency_ms{chain=\"lazarus-chain\"} 14"))
+			w.Write([]byte("lazarus_phe_latency_ms{chain=\"lazarus-mainnet-1\"} 14"))
 			return
 		}
 		http.NotFound(w, r)

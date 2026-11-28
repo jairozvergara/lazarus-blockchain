@@ -134,7 +134,7 @@ func main() {
 			return nil
 		},
 	}
-	initCmd.Flags().String("chain-id", "lazarus-chain", "ID único de la red blockchain")
+	initCmd.Flags().String("chain-id", "lazarus-mainnet-1", "ID único de la red blockchain")
 
 	startCmd := &cobra.Command{
 		Use:   "start",

@@ -108,3 +108,8 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - SDK Python Empresarial E2E (`demo_e2e_b2b.py`) confirmando cifrado PHE local, inferencia remota ZK y liquidación sin trust assumptions.
 - Commit y etiqueta `v1.0.0-mainnet` empujados a repositorio de control de origen, listos para lanzamiento global.
 - Cero deuda técnica, 100% SLA cumplido (5/5 Contenedores).
+
+## MAINNET LIVE (lazarus-mainnet-1)
+- Red activa en producción: lazarus-mainnet-1 en 2.29.220.165 (https://lazarusnode.com y https://rpc.lazarusnode.com)
+- Consenso: 3/3 validadores sincronizados bajo genesis-mainnet-1.json y llaves BIP-39 preservadas
+- Backup previo: /opt/lazarus-blockchain/backup_testnet.tar.gz.

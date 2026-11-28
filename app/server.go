@@ -618,7 +618,7 @@ func (s *APIServer) HandleStatus(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"engine":        "LAZARUS_BLOCKCHAIN_V1",
-		"chain_id":      "lazarus-chain",
+		"chain_id":      "lazarus-mainnet-1",
 		"height":        s.currentBlockHeight,
 		"status":        "VALIDATOR_ONLINE",
 		"heterogeneous": "AVX512_x86_DETERMINISTIC",
@@ -636,19 +636,19 @@ func (s *APIServer) HandleMetrics(w http.ResponseWriter, r *http.Request) {
 	// Metricas basicas Prometheus
 	fmt.Fprintf(w, "# HELP lazarus_block_height The current block height of the node\n")
 	fmt.Fprintf(w, "# TYPE lazarus_block_height gauge\n")
-	fmt.Fprintf(w, "lazarus_block_height{chain=\"lazarus-chain\"} %d\n", height)
+	fmt.Fprintf(w, "lazarus_block_height{chain=\"lazarus-mainnet-1\"} %d\n", height)
 	
 	fmt.Fprintf(w, "# HELP lazarus_inference_latency_ms Average PHE model execution latency\n")
 	fmt.Fprintf(w, "# TYPE lazarus_inference_latency_ms gauge\n")
-	fmt.Fprintf(w, "lazarus_inference_latency_ms{chain=\"lazarus-chain\"} 14\n")
+	fmt.Fprintf(w, "lazarus_inference_latency_ms{chain=\"lazarus-mainnet-1\"} 14\n")
 	
 	fmt.Fprintf(w, "# HELP lazarus_zk_proofs_total Total zk-STARKs verified\n")
 	fmt.Fprintf(w, "# TYPE lazarus_zk_proofs_total counter\n")
-	fmt.Fprintf(w, "lazarus_zk_proofs_total{chain=\"lazarus-chain\"} %d\n", height * 2)
+	fmt.Fprintf(w, "lazarus_zk_proofs_total{chain=\"lazarus-mainnet-1\"} %d\n", height * 2)
 
 	fmt.Fprintf(w, "# HELP lazarus_royalties_distributed_ulaz Total royalties distributed in ulaz\n")
 	fmt.Fprintf(w, "# TYPE lazarus_royalties_distributed_ulaz counter\n")
-	fmt.Fprintf(w, "lazarus_royalties_distributed_ulaz{chain=\"lazarus-chain\"} %d\n", height * 1500)
+	fmt.Fprintf(w, "lazarus_royalties_distributed_ulaz{chain=\"lazarus-mainnet-1\"} %d\n", height * 1500)
 }
 
 func (s *APIServer) HandleMarketplaceParams(w http.ResponseWriter, r *http.Request) {
