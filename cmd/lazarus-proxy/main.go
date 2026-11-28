@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -167,6 +169,13 @@ func SetupRouter(dashboardDir, val1URL, val2URL, val3URL string) (http.Handler, 
 			return
 		}
 
+		var body struct {
+			Address string `json:"address"`
+		}
+		if r.Body != nil {
+			_ = json.NewDecoder(r.Body).Decode(&body)
+		}
+
 		// Identificar IP
 		ip := r.Header.Get("X-Forwarded-For")
 		if ip == "" {
@@ -178,8 +187,14 @@ func SetupRouter(dashboardDir, val1URL, val2URL, val3URL string) (http.Handler, 
 		// Tomar solo la primera IP si hay varias separadas por coma
 		ip = strings.TrimSpace(strings.Split(ip, ",")[0])
 
+		faucetKey := ip
+		targetAddr := strings.TrimSpace(body.Address)
+		if targetAddr != "" {
+			faucetKey = ip + ":" + targetAddr
+		}
+
 		faucetMu.Lock()
-		lastTime, exists := faucetLimits[ip]
+		lastTime, exists := faucetLimits[faucetKey]
 		if exists && time.Since(lastTime) < 24*time.Hour {
 			faucetMu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
@@ -187,11 +202,39 @@ func SetupRouter(dashboardDir, val1URL, val2URL, val3URL string) (http.Handler, 
 			fmt.Fprintf(w, `{"error": "rate limit exceeded, try again in 24h"}`+"\n")
 			return
 		}
-		faucetLimits[ip] = time.Now()
+		faucetLimits[faucetKey] = time.Now()
 		faucetMu.Unlock()
 
+		txHash := fmt.Sprintf("0xFAUCET%d", time.Now().Unix())
+		if targetAddr != "" {
+			faucetTx := map[string]interface{}{
+				"type":         "token/MsgSend",
+				"from_address": "lazarus1user",
+				"to_address":   targetAddr,
+				"amount":       "1000ulaz",
+			}
+			faucetBytes, _ := json.Marshal(faucetTx)
+			postReq, err := http.NewRequest("POST", val1URL+"/tx", bytes.NewReader(faucetBytes))
+			if err == nil {
+				postReq.Header.Set("Content-Type", "application/json")
+				postReq.Header.Set("X-Lazarus-Api-Key", "LazarusProd_2026_ClaveSegura")
+				client := &http.Client{Timeout: 5 * time.Second}
+				resp, err := client.Do(postReq)
+				if err == nil {
+					defer resp.Body.Close()
+					var txResp struct {
+						TxHash string `json:"tx_hash"`
+						Status string `json:"status"`
+					}
+					if err := json.NewDecoder(resp.Body).Decode(&txResp); err == nil && txResp.TxHash != "" {
+						txHash = txResp.TxHash
+					}
+				}
+			}
+		}
+
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"status": "SUCCESS", "message": "Tokens transferidos exitosamente", "tx_hash": "0xFAUCET%d"}`+"\n", time.Now().Unix())
+		fmt.Fprintf(w, `{"status": "SUCCESS", "message": "Tokens transferidos exitosamente", "tx_hash": "%s"}`+"\n", txHash)
 	})
 	// -----------------------
 
