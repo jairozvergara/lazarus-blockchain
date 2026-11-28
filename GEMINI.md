@@ -48,3 +48,7 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 ## Fase 21 Completada (Seguridad BIP-39 & Faucet Público Rate-Limited)
 - Bóveda cifrada: /root/.lazarus_vault/keystore_{val1,val2,val3,tesorero}.json (BIP-39 24 palabras)
 - Faucet público (/api/faucet): Operativo con rate-limit estricto 1 req/24h por IP (HTTP 429 validado).
+
+## Fase 22 Completada (Tokenomics Determinista & Despliegue Faucet)
+- Motor Rust/Go Marketplace: Liquidación atómica 85% Creador / 10% Validador / 5% Tesorería (12/12 Rust tests, Go PASS)
+- Producción Hetzner: Contenedor lazarus-dashboard actualizado con Faucet público operativo en https://lazarusnode.com.

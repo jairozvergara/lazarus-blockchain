@@ -434,3 +434,30 @@ mod tests {
         lazarus_zk_free_string(out_ptr);
     }
 }
+
+#[no_mangle]
+pub extern "C" fn lazarus_calculate_royalties(
+    total_fee: i64,
+    creator_share: *mut i64,
+    validator_share: *mut i64,
+    treasury_share: *mut i64,
+) -> c_int {
+    if creator_share.is_null() || validator_share.is_null() || treasury_share.is_null() {
+        return -1;
+    }
+    
+    // Deterministic distribution (85% creator, 10% validator, 5% treasury)
+    let creator = (total_fee as i128 * 85) / 100;
+    let validator = (total_fee as i128 * 10) / 100;
+    let treasury = (total_fee as i128 * 5) / 100;
+    
+    let sum = creator + validator + treasury;
+    let remainder = (total_fee as i128) - sum;
+    
+    unsafe {
+        *creator_share = (creator + remainder) as i64; // Remainder goes to creator
+        *validator_share = validator as i64;
+        *treasury_share = treasury as i64;
+    }
+    0
+}

@@ -10,6 +10,7 @@ import (
 	storetypes "cosmossdk.io/store/types"
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	compkeeper "lazarus/x/computation/keeper"
 	"lazarus/x/marketplace/types"
 	tokenkeeper "lazarus/x/token/keeper"
 )
@@ -141,26 +142,33 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 	fmt.Printf("INF [Marketplace] Iniciando Inferencia PHE para Modelo: %s | Validador: %s\n",
 		msg.ModelHash, msg.Validator)
 
-	// Cálculo de regalías (dinámico)
+	// Cálculo de regalías (determinista en C-ABI)
 	creatorFee := sdk.NewCoins()
 	validatorFee := sdk.NewCoins()
-	creatorPct, validatorPct := k.GetRoyaltyParams()
+	treasuryFee := sdk.NewCoins()
+
+	mb := compkeeper.NewMathBridge()
 
 	for _, coin := range model.Fee {
-		amount := coin.Amount
-		creatorAmt := amount.MulRaw(creatorPct).QuoRaw(100)
-		validatorAmt := amount.MulRaw(validatorPct).QuoRaw(100)
-
-		if creatorAmt.IsPositive() {
-			creatorFee = creatorFee.Add(sdk.NewCoin(coin.Denom, creatorAmt))
+		amount := coin.Amount.Int64()
+		c, v, t, err := mb.CalculateRoyalties(amount)
+		if err != nil {
+			return fmt.Errorf("error de aritmética determinista: %v", err)
 		}
-		if validatorAmt.IsPositive() {
-			validatorFee = validatorFee.Add(sdk.NewCoin(coin.Denom, validatorAmt))
+
+		if c > 0 {
+			creatorFee = creatorFee.Add(sdk.NewInt64Coin(coin.Denom, c))
+		}
+		if v > 0 {
+			validatorFee = validatorFee.Add(sdk.NewInt64Coin(coin.Denom, v))
+		}
+		if t > 0 {
+			treasuryFee = treasuryFee.Add(sdk.NewInt64Coin(coin.Denom, t))
 		}
 	}
 
-	fmt.Printf("INF [Marketplace-Tokenomics] Distribuyendo %s: %d%% (%s) a Creador [%s] | %d%% (%s) a Validador [%s]\n",
-		model.Fee.String(), creatorPct, creatorFee.String(), model.Creator, validatorPct, validatorFee.String(), msg.Validator)
+	fmt.Printf("INF [Marketplace-Tokenomics] Distribuyendo %s: 85%% (%s) a Creador [%s] | 10%% (%s) a Validador [%s] | 5%% (%s) a Tesorería\n",
+		model.Fee.String(), creatorFee.String(), model.Creator, validatorFee.String(), msg.Validator, treasuryFee.String())
 
 	// Transferir regalías desde Sender
 	if !creatorFee.Empty() {
@@ -173,6 +181,12 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 		err := k.tokenKeeper.TransferTokens(ctx, msg.Sender, msg.Validator, validatorFee)
 		if err != nil {
 			return fmt.Errorf("error al pagar regalías al validador: %v", err)
+		}
+	}
+	if !treasuryFee.Empty() {
+		err := k.tokenKeeper.TransferTokens(ctx, msg.Sender, "lazarus1treasury", treasuryFee)
+		if err != nil {
+			return fmt.Errorf("error al pagar regalías a tesorería: %v", err)
 		}
 	}
 
@@ -190,6 +204,7 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 		"fee_paid":      model.Fee.String(),
 		"creator_fee":   creatorFee.String(),
 		"validator_fee": validatorFee.String(),
+		"treasury_fee":  treasuryFee.String(),
 		"status":        "COMPLETED_HOMOMORPHIC_INFERENCE",
 	})
 	infBytes, _ := json.MarshalIndent(inferences, "", "  ")

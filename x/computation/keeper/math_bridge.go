@@ -21,6 +21,7 @@ int lazarus_zk_verify_shard_proof(const char* proof_json);
 int lazarus_zk_aggregate_proofs(const char* proofs_json_array, char** out_rec_proof_json);
 int lazarus_zk_verify_recursive_proof(const char* rec_proof_json);
 void lazarus_zk_free_string(char* ptr);
+int lazarus_calculate_royalties(int64_t total_fee, int64_t* creator_share, int64_t* validator_share, int64_t* treasury_share);
 */
 import "C"
 import (
@@ -231,3 +232,13 @@ func (mb *MathBridge) VerifyZKShardProof(proofJSON string) (bool, error) {
 	return res == 1, nil
 }
 
+
+// CalculateRoyalties calculates deterministic distribution of a fee
+func (mb *MathBridge) CalculateRoyalties(totalFee int64) (creator int64, validator int64, treasury int64, err error) {
+	var cCreator, cValidator, cTreasury C.int64_t
+	ret := C.lazarus_calculate_royalties(C.int64_t(totalFee), &cCreator, &cValidator, &cTreasury)
+	if ret != 0 {
+		return 0, 0, 0, fmt.Errorf("failed to calculate royalties deterministically")
+	}
+	return int64(cCreator), int64(cValidator), int64(cTreasury), nil
+}
