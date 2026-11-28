@@ -164,11 +164,12 @@
             </table>
         </div>
         <div class="card">
-            <h3>🌍 Topología P2P & Métricas</h3>
+            <h3>🌍 Topología P2P & Métricas (Prometheus)</h3>
             <p>Conexiones P2P activas: <strong id="p2p-peers">-</strong></p>
-            <p>Hash DAG (Consenso): <strong id="hash-dag">-</strong></p>
-            <p>Métrica (Prometheus) loss_v1: <strong id="prom-metric">-</strong></p>
-            <p>Latencia media PHE: <strong id="prom-latency">-</strong></p>
+            <p>Altura de Bloque: <strong id="prom-height">-</strong></p>
+            <p>Latencia Inferencia B2B: <strong id="prom-latency">-</strong></p>
+            <p>Pruebas zk-STARK (Plonky3): <strong id="prom-zk">-</strong></p>
+            <p>Regalías Repartidas: <strong id="prom-royalties">-</strong> <span style="font-size: 0.8em; color: gray;">(80/15/5 uLAZ)</span></p>
         </div>
         <div class="card">
             <h3>🔗 Agregación Recursiva zk-STARK (Plonky3)</h3>
@@ -371,19 +372,25 @@
                 });
                 if (metricsRes.ok) {
                     const text = await metricsRes.text();
-                    const latencyMatch = text.match(/lazarus_phe_latency_ms\{chain="lazarus-chain"\}\s+(\d+)/);
+                    
+                    const heightMatch = text.match(/lazarus_block_height\{chain="lazarus-chain"\}\s+(\d+)/);
+                    if (heightMatch && heightMatch[1]) {
+                        document.getElementById('prom-height').textContent = heightMatch[1];
+                    }
+                    
+                    const latencyMatch = text.match(/lazarus_inference_latency_ms\{chain="lazarus-chain"\}\s+(\d+)/);
                     if (latencyMatch && latencyMatch[1]) {
                         document.getElementById('prom-latency').textContent = `${latencyMatch[1]} ms`;
                     }
-                    const lossMatch = text.match(/lazarus_loss_v1\{chain="lazarus-chain"\}\s+([\d.]+)/);
-                    const zkMatch = text.match(/lazarus_zk_stark_verifications\{chain="lazarus-chain"\}\s+(\d+)/);
-                    const promMetricEl = document.getElementById('prom-metric');
-                    if (promMetricEl) {
-                        if (lossMatch && lossMatch[1]) {
-                            promMetricEl.textContent = lossMatch[1];
-                        } else if (zkMatch && zkMatch[1]) {
-                            promMetricEl.textContent = `${zkMatch[1]} verif`;
-                        }
+                    
+                    const zkMatch = text.match(/lazarus_zk_proofs_total\{chain="lazarus-chain"\}\s+(\d+)/);
+                    if (zkMatch && zkMatch[1]) {
+                        document.getElementById('prom-zk').textContent = zkMatch[1];
+                    }
+                    
+                    const royaltyMatch = text.match(/lazarus_royalties_distributed_ulaz\{chain="lazarus-chain"\}\s+(\d+)/);
+                    if (royaltyMatch && royaltyMatch[1]) {
+                        document.getElementById('prom-royalties').textContent = royaltyMatch[1];
                     }
                 }
 

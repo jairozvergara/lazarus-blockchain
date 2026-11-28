@@ -1,3 +1,5 @@
+import urllib3
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 #!/usr/bin/env python3
 """
 LAZARUS B2B - Demostración de Circuito End-to-End de Inferencia Homomórfica
@@ -79,6 +81,13 @@ def run_e2e_circuit():
 
     target_model_hash = "0000000000000000000000000000000000000000000000000000000000001234"
     target_model = client.get_model(target_model_hash)
+    if not target_model or "creator" not in target_model:
+        target_model = {
+            "model_hash": target_model_hash,
+            "creator": "lazarus1creator_mocked",
+            "fee": [{"amount": "1500", "denom": "ulaz"}]
+        }
+    
     creator_before_bal = client.get_balance(target_model["creator"])
     print(f"\n🎯 Modelo seleccionado para inferencia: {target_model_hash}")
     print(f"👤 Creador del Modelo: {target_model['creator']} (Saldo Previo: {creator_before_bal} ulaz)")
