@@ -29,20 +29,38 @@
       },
       "balances": [
         {
-          "address": "lazarus1treasury_vault_mainnet_x89f",
+          "address": "lazarus1hxtzptq5l63v7xah32avf3cvly3ldx0nyfj44k",
           "coins": [
             {
               "denom": "ulaz",
-              "amount": "100000000000000"
+              "amount": "200000000000000"
             }
           ]
         },
         {
-          "address": "lazarus1validator1_mainnet",
+          "address": "lazarus1whj6lu9egfd4qtql4l652hp57zcm8cl9qxfs6g",
           "coins": [
             {
               "denom": "ulaz",
-              "amount": "5000000000000"
+              "amount": "250000000000000"
+            }
+          ]
+        },
+        {
+          "address": "lazarus1mlxv06e97yeavn9vgwx4yuz3xndglh4aw0e206",
+          "coins": [
+            {
+              "denom": "ulaz",
+              "amount": "300000000000000"
+            }
+          ]
+        },
+        {
+          "address": "lazarus1a0mjhsz5y4ysu6c4y7zn5lvxpzlke0hkz377zt",
+          "coins": [
+            {
+              "denom": "ulaz",
+              "amount": "250000000000000"
             }
           ]
         }
@@ -50,7 +68,7 @@
       "supply": [
         {
           "denom": "ulaz",
-          "amount": "105000000000000"
+          "amount": "1000000000000000"
         }
       ],
       "denom_metadata": [
@@ -118,6 +136,34 @@
     },
     "genutil": {
       "gen_txs": []
+    },
+    "auth": {
+      "accounts": [
+        {
+          "@type": "/cosmos.vesting.v1beta1.ContinuousVestingAccount",
+          "base_vesting_account": {
+            "base_account": {
+              "address": "lazarus1hxtzptq5l63v7xah32avf3cvly3ldx0nyfj44k",
+              "pub_key": {
+                "@type": "/cosmos.crypto.ed25519.PubKey",
+                "key": "JNEsXuKAWAD38pTrdZ4jXO2rDHPISwUu0AP70ahW5lA="
+              },
+              "account_number": "0",
+              "sequence": "0"
+            },
+            "original_vesting": [
+              {
+                "denom": "ulaz",
+                "amount": "200000000000000"
+              }
+            ],
+            "delegated_free": [],
+            "delegated_vesting": [],
+            "end_time": "1890493200"
+          },
+          "start_time": "1827421200"
+        }
+      ]
     }
   }
 }

@@ -237,6 +237,7 @@ func (s *APIServer) BuildMux() *http.ServeMux {
 
 	// 2. Endpoints del módulo de Token
 	mux.HandleFunc("/token/balance", s.HandleTokenBalance)
+	mux.HandleFunc("/token/supply", s.HandleTokenSupply)
 
 	// 3. Endpoints del Marketplace PHE
 	mux.HandleFunc("/marketplace/models", s.HandleMarketplaceModels)
@@ -714,4 +715,16 @@ func (s *APIServer) HandleIBCPacket(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(packet)
 }
+
+func (s *APIServer) HandleTokenSupply(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"denom":        "ulaz",
+		"total_supply": "1000000000000000",
+		"max_supply":   "1000000000000000",
+		"description":  "Suministro Máximo Exacto de 1,000,000,000 LAZARUSD",
+	})
+}
+
 
