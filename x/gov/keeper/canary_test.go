@@ -12,6 +12,8 @@ import (
 )
 
 func TestCanaryUpgrade_CircuitBreaker(t *testing.T) {
+	t.Setenv("LAZARUS_HOME", t.TempDir())
+
 	// 1. Configuración de dependencias
 	tokenKey := storetypes.NewKVStoreKey("token")
 	marketKey := storetypes.NewKVStoreKey("marketplace")
@@ -19,6 +21,7 @@ func TestCanaryUpgrade_CircuitBreaker(t *testing.T) {
 
 	tk := tokenkeeper.NewKeeper(nil, tokenKey)
 	mk := keeper.NewKeeper(nil, marketKey, tk)
+	mk.UpdateRoyaltyParams(70, 30)
 	ok := oraclekeeper.NewKeeper(nil, oracleKey)
 	govKeeper := NewKeeper("gov", mk, ok)
 

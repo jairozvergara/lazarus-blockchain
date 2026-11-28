@@ -9,6 +9,7 @@ import (
 )
 
 func TestTxHandler_FullLifecycle(t *testing.T) {
+	t.Setenv("LAZARUS_HOME", t.TempDir())
 	app := NewLazarusApp(nil, nil, nil, true, nil)
 	ctx := sdk.Context{}.WithBlockHeight(1)
 
@@ -63,15 +64,15 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 		t.Fatalf("expected SUCCESS, got %s", res2.Status)
 	}
 
-	// Verify Royalties: 70% to creator (7000ulaz), 30% to validator (3000ulaz)
+	// Verify Royalties: 85% to creator (8500ulaz), 10% to validator (1000ulaz), 5% to treasury (500ulaz)
 	creatorBal := app.TokenKeeper.GetBalance(creatorAddr, "ulaz")
-	if creatorBal.Amount.Int64() != 7000 {
-		t.Fatalf("expected creator balance 7000ulaz, got %s", creatorBal.String())
+	if creatorBal.Amount.Int64() != 8500 {
+		t.Fatalf("expected creator balance 8500ulaz, got %s", creatorBal.String())
 	}
 
 	valBal := app.TokenKeeper.GetBalance(valAddr, "ulaz")
-	if valBal.Amount.Int64() != 3000 {
-		t.Fatalf("expected validator balance 3000ulaz, got %s", valBal.String())
+	if valBal.Amount.Int64() != 1000 {
+		t.Fatalf("expected validator balance 1000ulaz, got %s", valBal.String())
 	}
 
 	userBal := app.TokenKeeper.GetBalance(userAddr, "ulaz")
@@ -95,8 +96,8 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 		t.Fatalf("expected SUCCESS, got %s", res3.Status)
 	}
 
-	if app.TokenKeeper.GetBalance(valAddr, "ulaz").Amount.Int64() != 8000 {
-		t.Fatalf("expected validator balance 8000ulaz after send")
+	if app.TokenKeeper.GetBalance(valAddr, "ulaz").Amount.Int64() != 6000 {
+		t.Fatalf("expected validator balance 6000ulaz after send, got %s", app.TokenKeeper.GetBalance(valAddr, "ulaz").String())
 	}
 
 	// 4. Test MsgSubmitTask and MsgSubmitProof
@@ -169,10 +170,10 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 	}
 
 	// Economic verification:
-	// valAddr was 8000ulaz, slashed 2000ulaz -> 6000ulaz
+	// valAddr was 6000ulaz, slashed 2000ulaz -> 4000ulaz
 	// userAddr was 85000ulaz (90000 - 5000 send), earned 1000ulaz bounty -> 86000ulaz
-	if app.TokenKeeper.GetBalance(valAddr, "ulaz").Amount.Int64() != 6000 {
-		t.Fatalf("expected validator balance 6000ulaz after slashing, got %s", app.TokenKeeper.GetBalance(valAddr, "ulaz").String())
+	if app.TokenKeeper.GetBalance(valAddr, "ulaz").Amount.Int64() != 4000 {
+		t.Fatalf("expected validator balance 4000ulaz after slashing, got %s", app.TokenKeeper.GetBalance(valAddr, "ulaz").String())
 	}
 	if app.TokenKeeper.GetBalance(userAddr, "ulaz").Amount.Int64() != 86000 {
 		t.Fatalf("expected user balance 86000ulaz after bounty, got %s", app.TokenKeeper.GetBalance(userAddr, "ulaz").String())

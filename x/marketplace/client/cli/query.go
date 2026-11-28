@@ -20,8 +20,40 @@ func GetQueryCmd() *cobra.Command {
 		Short: "Consultas y auditorías para el Marketplace de Modelos Encriptados",
 	}
 
-	cmd.AddCommand(CmdGetModel(), CmdListModels())
+	cmd.AddCommand(CmdGetModel(), CmdListModels(), CmdGetParams())
 	return cmd
+}
+
+// CmdGetParams consulta los parámetros dinámicos vigentes del marketplace
+func CmdGetParams() *cobra.Command {
+	return &cobra.Command{
+		Use:   "params",
+		Short: "Obtiene los parámetros dinámicos de tarifas y regalías del marketplace",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client := http.Client{Timeout: 3 * time.Second}
+			url := "http://127.0.0.1:8080/marketplace/params"
+			resp, err := client.Get(url)
+			if err != nil {
+				return fmt.Errorf("error al conectar con el nodo: %v", err)
+			}
+			defer resp.Body.Close()
+
+			var params types.MarketplaceParams
+			if err := json.NewDecoder(resp.Body).Decode(&params); err != nil {
+				return fmt.Errorf("error al deserializar respuesta: %v", err)
+			}
+
+			fmt.Println("----------------------------------------------------------------")
+			fmt.Println("⚙️  PARÁMETROS ON-CHAIN DEL MARKETPLACE LAZARUS")
+			fmt.Println("----------------------------------------------------------------")
+			fmt.Printf("Tarifa Mínima Inferencia: %d ulaz\n", params.MinInferenceFee)
+			fmt.Printf("Regalías Creador:         %d%%\n", params.CreatorPct)
+			fmt.Printf("Regalías Validador:       %d%%\n", params.ValidatorPct)
+			fmt.Printf("Regalías Tesorería:       %d%%\n", params.TreasuryPct)
+			fmt.Println("----------------------------------------------------------------")
+			return nil
+		},
+	}
 }
 
 // CmdGetModel consulta un modelo específico

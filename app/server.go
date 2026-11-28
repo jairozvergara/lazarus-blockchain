@@ -272,6 +272,16 @@ func (s *APIServer) BuildMux() *http.ServeMux {
 	// Canary Upgrades Endpoint
 	mux.HandleFunc("/gov/canary", s.HandleGovCanary)
 
+	// Fase 24: Gobernanza On-Chain y Parámetros
+	mux.HandleFunc("/gov/proposals", s.HandleGovProposals)
+	mux.HandleFunc("/gov/proposal", s.HandleGovProposal)
+	mux.HandleFunc("/marketplace/params", s.HandleMarketplaceParams)
+
+	// Fase 24: Federación IBC Multi-Cluster
+	mux.HandleFunc("/ibc/channels", s.HandleIBCChannels)
+	mux.HandleFunc("/ibc/packets", s.HandleIBCPackets)
+	mux.HandleFunc("/ibc/packet", s.HandleIBCPacket)
+
 	// 11. Metricas Prometheus (Fase 11)
 	mux.HandleFunc("/metrics", s.HandleMetrics)
 
@@ -636,3 +646,68 @@ func (s *APIServer) HandleMetrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# TYPE lazarus_zk_stark_verifications counter\n")
 	fmt.Fprintf(w, "lazarus_zk_stark_verifications{chain=\"lazarus-chain\"} %d\n", height * 2)
 }
+
+func (s *APIServer) HandleMarketplaceParams(w http.ResponseWriter, r *http.Request) {
+	params := s.app.MarketplaceKeeper.GetParams()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(params)
+}
+
+func (s *APIServer) HandleGovProposals(w http.ResponseWriter, r *http.Request) {
+	props := s.app.GovKeeper.ListProposals()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(props)
+}
+
+func (s *APIServer) HandleGovProposal(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	prop, exists := s.app.GovKeeper.GetProposal(id)
+	if !exists {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "propuesta no encontrada"})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(prop)
+}
+
+func (s *APIServer) HandleIBCChannels(w http.ResponseWriter, r *http.Request) {
+	channels := s.app.IbcKeeper.GetChannels()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(channels)
+}
+
+func (s *APIServer) HandleIBCPackets(w http.ResponseWriter, r *http.Request) {
+	packets := s.app.IbcKeeper.GetPackets()
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(packets)
+}
+
+func (s *APIServer) HandleIBCPacket(w http.ResponseWriter, r *http.Request) {
+	channel := r.URL.Query().Get("channel")
+	seqStr := r.URL.Query().Get("sequence")
+	seq, err := strconv.ParseUint(seqStr, 10, 64)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "secuencia inválida"})
+		return
+	}
+	packet, exists := s.app.IbcKeeper.GetPacket(channel, seq)
+	if !exists {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "paquete no encontrado"})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(packet)
+}
+

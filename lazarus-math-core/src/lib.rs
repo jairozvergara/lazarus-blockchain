@@ -433,6 +433,60 @@ mod tests {
 
         lazarus_zk_free_string(out_ptr);
     }
+
+    #[test]
+    fn test_calculate_royalties_dynamic() {
+        let mut creator = 0i64;
+        let mut validator = 0i64;
+        let mut treasury = 0i64;
+
+        // Test 80% creator, 15% validator, 5% treasury for 1000 ulaz
+        let ret = lazarus_calculate_royalties_dynamic(1000, 80, 15, 5, &mut creator, &mut validator, &mut treasury);
+        assert_eq!(ret, 0);
+        assert_eq!(creator, 800);
+        assert_eq!(validator, 150);
+        assert_eq!(treasury, 50);
+
+        // Test with remainder: 1001 ulaz with 85/10/5
+        let ret2 = lazarus_calculate_royalties_dynamic(1001, 85, 10, 5, &mut creator, &mut validator, &mut treasury);
+        assert_eq!(ret2, 0);
+        assert_eq!(creator + validator + treasury, 1001);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn lazarus_calculate_royalties_dynamic(
+    total_fee: i64,
+    creator_pct: i64,
+    validator_pct: i64,
+    treasury_pct: i64,
+    creator_share: *mut i64,
+    validator_share: *mut i64,
+    treasury_share: *mut i64,
+) -> c_int {
+    if creator_share.is_null() || validator_share.is_null() || treasury_share.is_null() {
+        return -1;
+    }
+    if creator_pct < 0 || validator_pct < 0 || treasury_pct < 0 {
+        return -2;
+    }
+    if creator_pct + validator_pct + treasury_pct != 100 {
+        return -3;
+    }
+
+    let creator = (total_fee as i128 * creator_pct as i128) / 100;
+    let validator = (total_fee as i128 * validator_pct as i128) / 100;
+    let treasury = (total_fee as i128 * treasury_pct as i128) / 100;
+
+    let sum = creator + validator + treasury;
+    let remainder = (total_fee as i128) - sum;
+
+    unsafe {
+        *creator_share = (creator + remainder) as i64; // Remainder goes to creator
+        *validator_share = validator as i64;
+        *treasury_share = treasury as i64;
+    }
+    0
 }
 
 #[no_mangle]
@@ -442,22 +496,13 @@ pub extern "C" fn lazarus_calculate_royalties(
     validator_share: *mut i64,
     treasury_share: *mut i64,
 ) -> c_int {
-    if creator_share.is_null() || validator_share.is_null() || treasury_share.is_null() {
-        return -1;
-    }
-    
-    // Deterministic distribution (85% creator, 10% validator, 5% treasury)
-    let creator = (total_fee as i128 * 85) / 100;
-    let validator = (total_fee as i128 * 10) / 100;
-    let treasury = (total_fee as i128 * 5) / 100;
-    
-    let sum = creator + validator + treasury;
-    let remainder = (total_fee as i128) - sum;
-    
-    unsafe {
-        *creator_share = (creator + remainder) as i64; // Remainder goes to creator
-        *validator_share = validator as i64;
-        *treasury_share = treasury as i64;
-    }
-    0
+    lazarus_calculate_royalties_dynamic(
+        total_fee,
+        85,
+        10,
+        5,
+        creator_share,
+        validator_share,
+        treasury_share,
+    )
 }

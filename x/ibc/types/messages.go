@@ -2,7 +2,45 @@ package types
 
 import (
 	"errors"
+	"time"
 )
+
+// FungibleTokenPacketData define el formato de datos estándar de transferencia ICS-20
+type FungibleTokenPacketData struct {
+	Denom    string `json:"denom"`
+	Amount   string `json:"amount"`
+	Sender   string `json:"sender"`
+	Receiver string `json:"receiver"`
+	Memo     string `json:"memo,omitempty"`
+}
+
+// IBCChannel representa el estado de un canal de comunicación IBC
+type IBCChannel struct {
+	ChannelID             string `json:"channel_id"`
+	PortID                string `json:"port_id"`
+	CounterpartyChannelID string `json:"counterparty_channel_id"`
+	CounterpartyPortID    string `json:"counterparty_port_id"`
+	CounterpartyChainID   string `json:"counterparty_chain_id"`
+	State                 string `json:"state"` // "OPEN", "INIT", "CLOSED"
+	Order                 string `json:"order"` // "UNORDERED", "ORDERED"
+	Version               string `json:"version"`
+}
+
+// IBCPacket representa un paquete transmitido o recibido vía IBC con prueba de compromiso de estado
+type IBCPacket struct {
+	Sequence           uint64    `json:"sequence"`
+	SourcePort         string    `json:"source_port"`
+	SourceChannel      string    `json:"source_channel"`
+	DestinationPort    string    `json:"destination_port"`
+	DestinationChannel string    `json:"destination_channel"`
+	Data               string    `json:"data"`
+	TimeoutHeight      int64     `json:"timeout_height"`
+	TimeoutTimestamp   int64     `json:"timeout_timestamp"`
+	Commitment         string    `json:"commitment"` // SHA-256 Merkle State Commitment
+	Status             string    `json:"status"`     // "COMMITTED", "RELAYED", "RECEIVED", "ACKNOWLEDGED"
+	Acknowledgement    string    `json:"acknowledgement,omitempty"`
+	CreatedAt          time.Time `json:"created_at"`
+}
 
 type MsgSendPacket struct {
 	Sender  string `json:"sender"`
@@ -23,8 +61,11 @@ func (msg *MsgSendPacket) ValidateBasic() error {
 }
 
 type MsgRecvPacket struct {
-	Relayer string `json:"relayer"`
-	Data    string `json:"data"`
+	Relayer    string `json:"relayer"`
+	Data       string `json:"data"`
+	Proof      string `json:"proof,omitempty"`
+	ChannelID  string `json:"channel_id,omitempty"`
+	Sequence   uint64 `json:"sequence,omitempty"`
 }
 
 func NewMsgRecvPacket(relayer, data string) *MsgRecvPacket {
@@ -34,6 +75,20 @@ func NewMsgRecvPacket(relayer, data string) *MsgRecvPacket {
 func (msg *MsgRecvPacket) ValidateBasic() error {
 	if msg.Relayer == "" || msg.Data == "" {
 		return errors.New("invalid request")
+	}
+	return nil
+}
+
+type MsgAcknowledgePacket struct {
+	Relayer         string `json:"relayer"`
+	ChannelID       string `json:"channel_id"`
+	Sequence        uint64 `json:"sequence"`
+	Acknowledgement string `json:"acknowledgement"`
+}
+
+func (msg MsgAcknowledgePacket) ValidateBasic() error {
+	if msg.Relayer == "" || msg.ChannelID == "" || msg.Sequence == 0 {
+		return errors.New("solicitud de acknowledgement inválida")
 	}
 	return nil
 }

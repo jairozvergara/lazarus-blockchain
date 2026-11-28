@@ -9,14 +9,20 @@ import (
 )
 
 func TestMarketplaceKeeper_RegisterAndExecute(t *testing.T) {
+	t.Setenv("LAZARUS_HOME", t.TempDir())
+
 	// Mock keepers
 	tk := tokenkeeper.NewKeeper(nil, nil)
 	mk := NewKeeper(nil, nil, tk)
+	_ = mk.UpdateParams(types.DefaultMarketplaceParams())
 
 	// Mock context
 	var ctx sdk.Context
 
-	// Seed sender balance
+	// Seed balances (reset to deterministic baseline)
+	_ = tk.SetBalance("creator1", sdk.NewInt64Coin("ulaz", 0))
+	_ = tk.SetBalance("validator1", sdk.NewInt64Coin("ulaz", 0))
+	_ = tk.SetBalance("lazarus1treasury", sdk.NewInt64Coin("ulaz", 0))
 	_ = tk.SetBalance("sender1", sdk.NewInt64Coin("ulaz", 10000))
 
 	// Register Model

@@ -150,11 +150,18 @@ func SetupRouter(dashboardDir, val1URL, val2URL, val3URL string) (http.Handler, 
 	_ = registerDirect("/rpc", "/status")
 	_ = registerDirect("/rpc/", "/status")
 	_ = registerDirect("/api", "/status")
+	_ = registerDirect("/status", "/status")
 	_ = registerDirect("/contracts", "/wasm/contracts")
 	_ = registerDirect("/contratos", "/wasm/contracts")
 	_ = registerDirect("/wasm/contracts", "/wasm/contracts")
 	_ = registerDirect("/validators", "/p2p/peers")
 	_ = registerDirect("/validadores", "/p2p/peers")
+	_ = registerDirect("/marketplace/params", "/marketplace/params")
+	_ = registerDirect("/gov/proposals", "/gov/proposals")
+	_ = registerDirect("/gov/proposal", "/gov/proposal")
+	_ = registerDirect("/ibc/channels", "/ibc/channels")
+	_ = registerDirect("/ibc/packets", "/ibc/packets")
+	_ = registerDirect("/ibc/packet", "/ibc/packet")
 
 	// --- Faucet endpoint ---
 	var faucetMu sync.Mutex

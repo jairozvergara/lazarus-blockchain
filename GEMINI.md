@@ -63,3 +63,24 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - SDK Python: sdk/python/lazarus_client.py + guía de integración sdk/README.md
 - Validación E2E Producción: Cifrado PHE local -> pago MsgExecuteInference -> descifrado exacto (-2.495000, discrepancia 0.00000000)
 - Liquidación on-chain: ATOMICALLY_VERIFIED (200 OK).
+
+## Fase 24 Completada (Gobernanza On-Chain de Parámetros & Federación IBC Multi-Cluster)
+- Motor Determinista Rust C-ABI: `lazarus_calculate_royalties_dynamic` implementado y probado en `lazarus-math-core` (13/13 tests Rust PASS).
+- Gobernanza On-Chain (x/gov): Flujo completo de propuestas de parámetros `MsgSubmitParamProposal` y votación de validadores `MsgVote` con supermayoría BFT 2/3.
+- Parámetros Dinámicos Marketplace (x/marketplace): Promulgación y actualización en caliente (Zero Downtime) de tarifa mínima de inferencia (`min_inference_fee`) y porcentajes de regalías (`creator_pct`, `validator_pct`, `treasury_pct`) persistidos en disco y memoria sin reiniciar validadores.
+- Federación IBC Multi-Cluster (x/ibc):
+  - Canal `channel-0` (ICS-20 / transfer) configurado y abierto con cadena contraparte `lazarus-counterparty-1`.
+  - Envío de paquetes de transferencia de liquidez cross-chain (`MsgIBCTransfer`) con retención en custodia (escrow).
+  - Generación y verificación de pruebas de compromiso de estado Merkle (SHA-256).
+  - Relayer daemon (`scripts/ibc_relayer.sh`) con confirmación automática de acknowledgements on-chain (`MsgAcknowledgePacket`).
+  - Recepción y acreditación de paquetes entrantes (`MsgRecvPacket`).
+- Despliegue y Validación E2E en Producción (root@2.29.220.165):
+  - Suite E2E `scripts/test_phase24_e2e.go` ejecutada al 100% contra `https://rpc.lazarusnode.com`.
+  - Propuesta aprobada por consenso con cambio de tarifa en caliente a 1500ulaz y regalías a 80/15/5 verificado.
+  - Paquete IBC transferido, custodiado en escrow y confirmado on-chain (`ACKNOWLEDGED`, ACK: `AQ==`).
+  - SLA Watchdog 24/7 verificado: 5/5 contenedores operativos, latencia ~5ms, motor de consenso activo.
+
+## Fase 24 Completada (Gobernanza On-Chain & Federación IBC)
+- Gobernanza (x/gov -> x/marketplace): Propuestas prop-1..prop-3 ejecutadas (Tarifa 1500 ulaz, reparto 80%/15%/5% en caliente)
+- Canal IBC (channel-0): Paquete secuencia 2 confirmado (ACKNOWLEDGED, ACK: AQ==)
+- Telemetría SLA: Dashboard 5.25ms, RPC 4.93ms (5/5 contenedores activos).

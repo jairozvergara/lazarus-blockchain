@@ -135,3 +135,26 @@ func TestMathBridge_VerifyStarkDiscrepancy(t *testing.T) {
 		t.Fatalf("expected isFraud=true for discrepant dot product")
 	}
 }
+
+func TestMathBridge_CalculateRoyaltiesDynamic(t *testing.T) {
+	bridge := NewMathBridge()
+
+	// Default 85/10/5
+	c, v, tr, err := bridge.CalculateRoyalties(1000)
+	if err != nil {
+		t.Fatalf("CalculateRoyalties failed: %v", err)
+	}
+	if c != 850 || v != 100 || tr != 50 {
+		t.Fatalf("expected 850/100/50, got %d/%d/%d", c, v, tr)
+	}
+
+	// Dynamic 75/20/5
+	c, v, tr, err = bridge.CalculateRoyaltiesDynamic(1000, 75, 20, 5)
+	if err != nil {
+		t.Fatalf("CalculateRoyaltiesDynamic failed: %v", err)
+	}
+	if c != 750 || v != 200 || tr != 50 {
+		t.Fatalf("expected 750/200/50, got %d/%d/%d", c, v, tr)
+	}
+}
+

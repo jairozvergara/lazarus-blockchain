@@ -22,6 +22,7 @@ int lazarus_zk_aggregate_proofs(const char* proofs_json_array, char** out_rec_pr
 int lazarus_zk_verify_recursive_proof(const char* rec_proof_json);
 void lazarus_zk_free_string(char* ptr);
 int lazarus_calculate_royalties(int64_t total_fee, int64_t* creator_share, int64_t* validator_share, int64_t* treasury_share);
+int lazarus_calculate_royalties_dynamic(int64_t total_fee, int64_t creator_pct, int64_t validator_pct, int64_t treasury_pct, int64_t* creator_share, int64_t* validator_share, int64_t* treasury_share);
 */
 import "C"
 import (
@@ -233,12 +234,26 @@ func (mb *MathBridge) VerifyZKShardProof(proofJSON string) (bool, error) {
 }
 
 
-// CalculateRoyalties calculates deterministic distribution of a fee
+// CalculateRoyalties calculates deterministic distribution of a fee using default 85/10/5
 func (mb *MathBridge) CalculateRoyalties(totalFee int64) (creator int64, validator int64, treasury int64, err error) {
+	return mb.CalculateRoyaltiesDynamic(totalFee, 85, 10, 5)
+}
+
+// CalculateRoyaltiesDynamic calculates deterministic distribution of a fee using dynamic percentages
+func (mb *MathBridge) CalculateRoyaltiesDynamic(totalFee, creatorPct, validatorPct, treasuryPct int64) (creator int64, validator int64, treasury int64, err error) {
 	var cCreator, cValidator, cTreasury C.int64_t
-	ret := C.lazarus_calculate_royalties(C.int64_t(totalFee), &cCreator, &cValidator, &cTreasury)
+	ret := C.lazarus_calculate_royalties_dynamic(
+		C.int64_t(totalFee),
+		C.int64_t(creatorPct),
+		C.int64_t(validatorPct),
+		C.int64_t(treasuryPct),
+		&cCreator,
+		&cValidator,
+		&cTreasury,
+	)
 	if ret != 0 {
-		return 0, 0, 0, fmt.Errorf("failed to calculate royalties deterministically")
+		return 0, 0, 0, fmt.Errorf("failed to calculate dynamic royalties deterministically (code %d)", int(ret))
 	}
 	return int64(cCreator), int64(cValidator), int64(cTreasury), nil
 }
+

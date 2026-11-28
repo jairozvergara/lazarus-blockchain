@@ -16,9 +16,8 @@ import (
 )
 
 var (
-	modelLock sync.RWMutex
-	globalCreatorPct int64 = 70
-	globalValidatorPct int64 = 30
+	modelLock    sync.RWMutex
+	globalParams types.MarketplaceParams = types.DefaultMarketplaceParams()
 )
 
 // Keeper administra el marketplace de modelos PHE
@@ -30,19 +29,50 @@ type Keeper struct {
 	models map[string]*types.EncryptedModelAsset
 }
 
-// UpdateRoyaltyParams actualiza los parámetros dinámicos de regalías
-func (k Keeper) UpdateRoyaltyParams(creatorPct, validatorPct int64) {
+// GetParams devuelve los parámetros dinámicos gobernables actuales
+func (k Keeper) GetParams() types.MarketplaceParams {
+	modelLock.RLock()
+	defer modelLock.RUnlock()
+	return globalParams
+}
+
+// UpdateParams actualiza los parámetros dinámicos on-chain sin reiniciar nodos
+func (k Keeper) UpdateParams(p types.MarketplaceParams) error {
+	if err := p.ValidateBasic(); err != nil {
+		return err
+	}
 	modelLock.Lock()
 	defer modelLock.Unlock()
-	globalCreatorPct = creatorPct
-	globalValidatorPct = validatorPct
+	globalParams = p
+	_ = k.saveParamsToDisk()
+	fmt.Printf("🏛️ [Marketplace-Gov] Parámetros actualizados on-chain en caliente: Tarifa Mínima=%dulaz | Creador=%d%% | Validador=%d%% | Tesorería=%d%%\n",
+		p.MinInferenceFee, p.CreatorPct, p.ValidatorPct, p.TreasuryPct)
+	return nil
+}
+
+// UpdateRoyaltyParams actualiza los parámetros dinámicos de regalías (compatibilidad retroactiva)
+func (k Keeper) UpdateRoyaltyParams(creatorPct, validatorPct int64) {
+	treasury := 100 - creatorPct - validatorPct
+	if treasury < 0 {
+		treasury = 0
+	}
+	modelLock.Lock()
+	minFee := globalParams.MinInferenceFee
+	modelLock.Unlock()
+
+	_ = k.UpdateParams(types.MarketplaceParams{
+		MinInferenceFee: minFee,
+		CreatorPct:      creatorPct,
+		ValidatorPct:    validatorPct,
+		TreasuryPct:     treasury,
+	})
 }
 
 // GetRoyaltyParams devuelve los parámetros dinámicos actuales
 func (k Keeper) GetRoyaltyParams() (int64, int64) {
 	modelLock.RLock()
 	defer modelLock.RUnlock()
-	return globalCreatorPct, globalValidatorPct
+	return globalParams.CreatorPct, globalParams.ValidatorPct
 }
 
 // NewKeeper inicializa el guardián del marketplace
@@ -53,6 +83,7 @@ func NewKeeper(cdc codec.BinaryCodec, storeKey *storetypes.KVStoreKey, tk tokenk
 		tokenKeeper: tk,
 		models:      make(map[string]*types.EncryptedModelAsset),
 	}
+	k.loadParamsFromDisk()
 	k.loadModelsFromDisk()
 	return k
 }
@@ -69,6 +100,35 @@ func getMarketplaceDataDir() string {
 
 func getModelsFilePath() string {
 	return filepath.Join(getMarketplaceDataDir(), "models.json")
+}
+
+func getParamsFilePath() string {
+	return filepath.Join(getMarketplaceDataDir(), "marketplace_params.json")
+}
+
+func (k *Keeper) loadParamsFromDisk() {
+	modelLock.Lock()
+	defer modelLock.Unlock()
+
+	filePath := getParamsFilePath()
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return
+	}
+
+	var diskParams types.MarketplaceParams
+	if err := json.Unmarshal(data, &diskParams); err == nil && diskParams.ValidateBasic() == nil {
+		globalParams = diskParams
+	}
+}
+
+func (k Keeper) saveParamsToDisk() error {
+	filePath := getParamsFilePath()
+	bytes, err := json.MarshalIndent(globalParams, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filePath, bytes, 0644)
 }
 
 func (k *Keeper) loadModelsFromDisk() {
@@ -102,6 +162,13 @@ func (k Keeper) saveModelsToDisk() error {
 func (k Keeper) RegisterModel(ctx sdk.Context, msg *types.MsgRegisterEncryptedModel) error {
 	if err := msg.ValidateBasic(); err != nil {
 		return err
+	}
+
+	params := k.GetParams()
+	feeAmount := msg.Fee.AmountOf("ulaz").Int64()
+	if feeAmount < params.MinInferenceFee {
+		return fmt.Errorf("tarifa del modelo (%dulaz) es inferior a la tarifa mínima requerida on-chain (%dulaz)",
+			feeAmount, params.MinInferenceFee)
 	}
 
 	modelLock.Lock()
@@ -148,10 +215,11 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 	treasuryFee := sdk.NewCoins()
 
 	mb := compkeeper.NewMathBridge()
+	params := k.GetParams()
 
 	for _, coin := range model.Fee {
 		amount := coin.Amount.Int64()
-		c, v, t, err := mb.CalculateRoyalties(amount)
+		c, v, t, err := mb.CalculateRoyaltiesDynamic(amount, params.CreatorPct, params.ValidatorPct, params.TreasuryPct)
 		if err != nil {
 			return fmt.Errorf("error de aritmética determinista: %v", err)
 		}
@@ -167,8 +235,8 @@ func (k Keeper) ExecuteInference(ctx sdk.Context, msg *types.MsgExecuteHomomorph
 		}
 	}
 
-	fmt.Printf("INF [Marketplace-Tokenomics] Distribuyendo %s: 85%% (%s) a Creador [%s] | 10%% (%s) a Validador [%s] | 5%% (%s) a Tesorería\n",
-		model.Fee.String(), creatorFee.String(), model.Creator, validatorFee.String(), msg.Validator, treasuryFee.String())
+	fmt.Printf("INF [Marketplace-Tokenomics] Distribuyendo %s: %d%% (%s) a Creador [%s] | %d%% (%s) a Validador [%s] | %d%% (%s) a Tesorería\n",
+		model.Fee.String(), params.CreatorPct, creatorFee.String(), model.Creator, params.ValidatorPct, validatorFee.String(), msg.Validator, params.TreasuryPct, treasuryFee.String())
 
 	// Transferir regalías desde Sender
 	if !creatorFee.Empty() {

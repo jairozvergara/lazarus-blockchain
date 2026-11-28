@@ -328,7 +328,19 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 		if err := th.app.IbcMsgServer.IBCTransfer(ctx, transferMsg); err != nil {
 			return nil, err
 		}
-		result.Data = map[string]string{"status": "transfer initiated"}
+		packets := th.app.IbcKeeper.GetPackets()
+		var lastPkt *ibctypes.IBCPacket
+		if len(packets) > 0 {
+			lastPkt = packets[len(packets)-1]
+		}
+		result.Data = map[string]interface{}{
+			"status":   "transfer_initiated",
+			"sender":   msg.Sender,
+			"receiver": msg.Receiver,
+			"amount":   msg.Amount,
+			"channel":  msg.Channel,
+			"packet":   lastPkt,
+		}
 
 	case "ibc/MsgIBCFraudChallenge":
 		var msg struct {
@@ -362,6 +374,17 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 			result.Data = map[string]string{"status": "challenge_rejected_valid_proof"}
 		}
 
+	case "gov/MsgSubmitParamProposal":
+		var msg govtypes.MsgSubmitParamProposal
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgSubmitParamProposal: %v", err)
+		}
+		prop, err := th.app.GovMsgServer.SubmitParamProposal(msg)
+		if err != nil {
+			return nil, err
+		}
+		result.Data = prop
+
 	case "gov/MsgSubmitProposal":
 		var msg govtypes.MsgSubmitProposal
 		if err := json.Unmarshal(rawTx, &msg); err != nil {
@@ -377,10 +400,19 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 		if err := json.Unmarshal(rawTx, &msg); err != nil {
 			return nil, fmt.Errorf("error al deserializar MsgVote: %v", err)
 		}
-		if err := th.app.GovMsgServer.Vote(msg); err != nil {
+		prop, err := th.app.GovMsgServer.Vote(msg)
+		if err != nil {
 			return nil, err
 		}
-		result.Data = map[string]string{"status": "vote recorded", "proposal_id": msg.ProposalID, "voter": msg.Voter, "option": msg.Option}
+		result.Data = map[string]interface{}{
+			"status":      "vote recorded",
+			"proposal_id": prop.ID,
+			"voter":       msg.Voter,
+			"option":      msg.Option,
+			"prop_status": string(prop.Status),
+			"yes_votes":   prop.YesVotes,
+			"no_votes":    prop.NoVotes,
+		}
 
 	case "ibc/MsgSendPacket":
 		var msg struct {
@@ -402,21 +434,36 @@ func (th *TxHandler) HandleTx(ctx sdk.Context, rawTx []byte) (*TxResult, error) 
 		result.Data = map[string]string{"status": "packet sent", "channel": msg.Channel, "sender": msg.Sender}
 
 	case "ibc/MsgRecvPacket":
-		var msg struct {
-			Relayer string `json:"relayer"`
-			Data    string `json:"data"`
-		}
+		var msg ibctypes.MsgRecvPacket
 		if err := json.Unmarshal(rawTx, &msg); err != nil {
 			return nil, fmt.Errorf("error al deserializar MsgRecvPacket: %v", err)
 		}
-		recvMsg := ibctypes.NewMsgRecvPacket(msg.Relayer, msg.Data)
-		if err := recvMsg.ValidateBasic(); err != nil {
+		if err := msg.ValidateBasic(); err != nil {
 			return nil, err
 		}
-		if err := th.app.IbcMsgServer.RecvPacket(ctx, recvMsg); err != nil {
+		if err := th.app.IbcMsgServer.RecvPacket(ctx, &msg); err != nil {
 			return nil, err
 		}
 		result.Data = map[string]string{"status": "packet received", "relayer": msg.Relayer}
+
+	case "ibc/MsgAcknowledgePacket":
+		var msg ibctypes.MsgAcknowledgePacket
+		if err := json.Unmarshal(rawTx, &msg); err != nil {
+			return nil, fmt.Errorf("error al deserializar MsgAcknowledgePacket: %v", err)
+		}
+		if err := msg.ValidateBasic(); err != nil {
+			return nil, err
+		}
+		if err := th.app.IbcMsgServer.AcknowledgePacket(ctx, &msg); err != nil {
+			return nil, err
+		}
+		result.Data = map[string]interface{}{
+			"status":          "packet acknowledged",
+			"relayer":         msg.Relayer,
+			"channel_id":      msg.ChannelID,
+			"sequence":        msg.Sequence,
+			"acknowledgement": msg.Acknowledgement,
+		}
 
 	default:
 		return nil, fmt.Errorf("tipo de transacción desconocido: %s", genericTx.Type)

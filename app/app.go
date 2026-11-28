@@ -103,7 +103,7 @@ func NewLazarusApp(
 	oracleKeeper := oraclekeeper.NewKeeper(nil, oracleKey)
 	govKeeper := govkeeper.NewKeeper("gov", marketplaceKeeper, oracleKeeper)
 	wasmKeeper := wasmkeeper.NewKeeper()
-	ibcKeeper := ibckeeper.NewKeeper("ibc")
+	ibcKeeper := ibckeeper.NewKeeper("ibc", tokenKeeper)
 
 	// 3. Instanciamos los MsgServers para enrutamiento ABCI
 	tokenMsgServer := tokenkeeper.NewMsgServerImpl(tokenKeeper)

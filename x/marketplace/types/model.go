@@ -39,3 +39,33 @@ func (asset *EncryptedModelAsset) ValidateBasic() error {
 	}
 	return nil
 }
+
+// MarketplaceParams encapsula los parámetros gobernables del marketplace
+type MarketplaceParams struct {
+	MinInferenceFee int64 `json:"min_inference_fee"` // en ulaz (ej: 500)
+	CreatorPct      int64 `json:"creator_pct"`       // ej: 85
+	ValidatorPct    int64 `json:"validator_pct"`     // ej: 10
+	TreasuryPct     int64 `json:"treasury_pct"`      // ej: 5
+}
+
+func DefaultMarketplaceParams() MarketplaceParams {
+	return MarketplaceParams{
+		MinInferenceFee: 500,
+		CreatorPct:      85,
+		ValidatorPct:    10,
+		TreasuryPct:     5,
+	}
+}
+
+func (p MarketplaceParams) ValidateBasic() error {
+	if p.MinInferenceFee < 0 {
+		return errors.New("la tarifa mínima de inferencia no puede ser negativa")
+	}
+	if p.CreatorPct < 0 || p.ValidatorPct < 0 || p.TreasuryPct < 0 {
+		return errors.New("los porcentajes de regalías no pueden ser negativos")
+	}
+	if p.CreatorPct+p.ValidatorPct+p.TreasuryPct != 100 {
+		return errors.New("la suma de los porcentajes de regalías debe ser exactamente 100")
+	}
+	return nil
+}

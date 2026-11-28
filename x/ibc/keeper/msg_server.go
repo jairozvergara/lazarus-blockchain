@@ -12,6 +12,7 @@ type MsgServer interface {
 	IBCTransfer(ctx sdk.Context, msg *types.MsgIBCTransfer) error
 	IBCModelSettlement(ctx sdk.Context, msg *types.MsgIBCModelSettlement) error
 	IBCFraudChallenge(ctx sdk.Context, msg *types.MsgIBCFraudChallenge) error
+	AcknowledgePacket(ctx sdk.Context, msg *types.MsgAcknowledgePacket) error
 }
 
 type msgServer struct {
@@ -28,13 +29,18 @@ func (ms *msgServer) SendPacket(ctx sdk.Context, msg *types.MsgSendPacket) error
 }
 
 func (ms *msgServer) RecvPacket(ctx sdk.Context, msg *types.MsgRecvPacket) error {
-	fmt.Printf("Received IBC packet from relayer %s\n", msg.Relayer)
-	return nil
+	_, err := ms.keeper.RecvPacket(ctx, msg)
+	return err
 }
 
 func (ms *msgServer) IBCTransfer(ctx sdk.Context, msg *types.MsgIBCTransfer) error {
-	fmt.Printf("Processing IBC cross-chain liquidity transfer from %s to %s for %s over %s\n", msg.Sender, msg.Receiver, msg.Amount, msg.Channel)
-	return nil
+	_, err := ms.keeper.SendTransfer(ctx, msg)
+	return err
+}
+
+func (ms *msgServer) AcknowledgePacket(ctx sdk.Context, msg *types.MsgAcknowledgePacket) error {
+	_, err := ms.keeper.AcknowledgePacket(ctx, msg)
+	return err
 }
 
 func (ms *msgServer) IBCModelSettlement(ctx sdk.Context, msg *types.MsgIBCModelSettlement) error {
@@ -44,10 +50,10 @@ func (ms *msgServer) IBCModelSettlement(ctx sdk.Context, msg *types.MsgIBCModelS
 
 func (ms *msgServer) IBCFraudChallenge(ctx sdk.Context, msg *types.MsgIBCFraudChallenge) error {
 	fmt.Printf("Processing IBC Fraud Challenge Packet from %s against %s over %s\n", msg.Challenger, msg.TargetNode, msg.Channel)
-	
+
 	// Si la prueba ZK es inválida (simulado por la presencia de 'invalid' o falla de validación), se dispara slashing
 	isValid := ms.keeper.VerifyZkProof(msg.ZKProof)
-	
+
 	if !isValid || msg.ZKProof == "invalid_zk_proof" {
 		fmt.Printf("🚨 Prueba ZK inválida detectada en IBC de %s. Ejecutando Slashing por %s\n", msg.TargetNode, msg.SlashAmount)
 		return fmt.Errorf("fraud detected: invalid zk-STARK proof for target %s", msg.TargetNode)
