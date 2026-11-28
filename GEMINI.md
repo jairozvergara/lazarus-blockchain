@@ -23,3 +23,8 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - VPS Hetzner: lazarus-node-01 (2.29.220.165)
 - Dominios HTTPS activos: https://lazarusnode.com y https://rpc.lazarusnode.com
 - Validación E2E: 23/23 endpoints y botones del dashboard operativos (200 OK) con CORS y TLS.
+
+## Fase 19 Completada (Stress Test Concurrente & Telemetría VPS)
+- Prueba de carga: 100 tx en 20 hilos contra https://rpc.lazarusnode.com (0 fallos)
+- Consenso: Avance de bloque #91638 a #91644 (+6 bloques sin bifurcaciones)
+- Telemetría Hetzner: CPU pico 3.24% (lazarus-val1), RAM 24.72 MiB (0.32%), sin fugas CGO/Rust.
