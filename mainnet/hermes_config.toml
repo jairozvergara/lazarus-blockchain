@@ -49,6 +49,12 @@ max_block_time = '30s'
 trusting_period = '14days'
 trust_threshold = { numerator = '1', denominator = '3' }
 
+[chains.packet_filter]
+policy = 'allow'
+list = [
+  ['transfer', 'channel-0'],
+]
+
 [[chains]]
 id = 'osmosis-1'
 rpc_addr = 'https://rpc.osmosis.zone'
@@ -68,3 +74,9 @@ clock_drift = '5s'
 max_block_time = '30s'
 trusting_period = '10days'
 trust_threshold = { numerator = '1', denominator = '3' }
+
+[chains.packet_filter]
+policy = 'allow'
+list = [
+  ['transfer', 'channel-2415'],
+]
