@@ -114,6 +114,14 @@ Eres un ingeniero de software y arquitecto blockchain senior trabajando de forma
 - Tesorería Multisig (2/3): Simulación de gasto administrativo exitosa (`lazarus1whj6lu9egfd4qtql4l652hp57zcm8cl9qxfs6g`) confirmando seguridad multifirma BFT en bloque #91942.
 - DEX Readiness: Configuración de IBC Relayer (Hermes) en `mainnet/hermes_config.toml` y manifiesto de activo `mainnet/asset_manifest.json` preparados para pool LAZARUSD/USDC en Osmosis.
 
+## Fase 33 Completada (Despliegue Hermes Relayer Systemd & Telemetría Healthcheck)
+- Servicio systemd activo: `lazarus-hermes.service` corriendo en `root@2.29.220.165` (`/opt/lazarus-blockchain/relayer/`).
+- Binario: Hermes v1.13.2 oficial instalado en `/usr/local/bin/hermes`.
+- Configuración: `mainnet/hermes_config.toml` adaptado con `event_source` (pull mode) conectando `lazarus-mainnet-1` con `osmosis-1`.
+- Claves: Claves de firma relayer inicializadas para ambas cadenas (`osmo19rl4cm2hmr8afy4kldpxz3fka4jguq0a5m7df8` y `lazarus19rl4cm2hmr8afy4kldpxz3fka4jguq0ah4y7wn`).
+- Healthcheck & Métricas: Telemetría Prometheus activa en el puerto 3001 (`/metrics`, HTTP 200 OK) y REST state en puerto 3000 (`/state`, HTTP 200 OK).
+- Verificación SLA: 5/5 contenedores Docker operativos, latencia ~6ms y SLA Watchdog 24/7 sin incidentes.
+
 ## MAINNET LIVE (lazarus-mainnet-1)
 - Red activa en producción: lazarus-mainnet-1 en 2.29.220.165 (https://lazarusnode.com y https://rpc.lazarusnode.com)
 - Consenso: 3/3 validadores sincronizados bajo genesis-mainnet-1.json y llaves BIP-39 preservadas

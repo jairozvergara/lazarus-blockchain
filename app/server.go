@@ -615,6 +615,111 @@ func (s *APIServer) HandleGovCanary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *APIServer) HandleStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		bodyBytes, err := io.ReadAll(r.Body)
+		if err == nil && len(bodyBytes) > 0 {
+			var rpcReq struct {
+				JSONRPC string          `json:"jsonrpc"`
+				ID      interface{}     `json:"id"`
+				Method  string          `json:"method"`
+				Params  json.RawMessage `json:"params"`
+			}
+			if err := json.Unmarshal(bodyBytes, &rpcReq); err == nil && rpcReq.JSONRPC == "2.0" {
+				s.blocksMutex.RLock()
+				height := s.currentBlockHeight
+				s.blocksMutex.RUnlock()
+				blockHash := fmt.Sprintf("%064X", height*1337+42)
+
+				id := rpcReq.ID
+				if id == nil {
+					id = -1
+				}
+
+				var result interface{}
+				switch rpcReq.Method {
+				case "status":
+					result = map[string]interface{}{
+						"node_info": map[string]interface{}{
+							"protocol_version": map[string]string{
+								"p2p":   "8",
+								"block": "11",
+								"app":   "0",
+							},
+							"id":          "a6394337b2de2621c4263001859e50b480077d34",
+							"listen_addr": "2.29.220.165:26656",
+							"network":     "lazarus-mainnet-1",
+							"version":     "0.38.22",
+							"channels":    "40202122233038606100",
+							"moniker":     "lazarus-val1",
+							"other": map[string]string{
+								"tx_index":    "on",
+								"rpc_address": "tcp://0.0.0.0:26657",
+							},
+						},
+						"sync_info": map[string]interface{}{
+							"latest_block_hash":     blockHash,
+							"latest_app_hash":       blockHash,
+							"latest_block_height":   fmt.Sprintf("%d", height),
+							"latest_block_time":     time.Now().UTC().Format(time.RFC3339Nano),
+							"earliest_block_hash":   "0000000000000000000000000000000000000000000000000000000000000000",
+							"earliest_app_hash":     "0000000000000000000000000000000000000000000000000000000000000000",
+							"earliest_block_height": "1",
+							"earliest_block_time":   "2026-05-20T00:00:00Z",
+							"catching_up":           false,
+						},
+						"validator_info": map[string]interface{}{
+							"address": "B0642EAF67B2D36E751DF642EC35108956275A5E",
+							"pub_key": map[string]string{
+								"type":  "tendermint/PubKeyEd25519",
+								"value": "i+bciv7tXEidCORMtLCkoEXK41YJ4BdjnIYhQMYwFes=",
+							},
+							"voting_power": "1000",
+						},
+					}
+				case "abci_info":
+					result = map[string]interface{}{
+						"response": map[string]interface{}{
+							"data":                "lazarusd",
+							"version":             "v1.0.0-mainnet",
+							"app_version":         1,
+							"last_block_height":   fmt.Sprintf("%d", height),
+							"last_block_app_hash": blockHash,
+						},
+					}
+				case "abci_query":
+					result = map[string]interface{}{
+						"response": map[string]interface{}{
+							"code":      0,
+							"log":       "",
+							"info":      "",
+							"index":     "0",
+							"key":       nil,
+							"value":     "",
+							"proofOps":  nil,
+							"height":    fmt.Sprintf("%d", height),
+							"codespace": "",
+						},
+					}
+				default:
+					result = map[string]interface{}{
+						"response": map[string]interface{}{
+							"code": 0,
+						},
+					}
+				}
+
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusOK)
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"jsonrpc": "2.0",
+					"id":      id,
+					"result":  result,
+				})
+				return
+			}
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

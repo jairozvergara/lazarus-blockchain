@@ -19,11 +19,21 @@ clear_interval = 100
 clear_on_start = true
 tx_confirmation = true
 
+[rest]
+enabled = true
+host = '127.0.0.1'
+port = 3000
+
+[telemetry]
+enabled = true
+host = '0.0.0.0'
+port = 3001
+
 [[chains]]
 id = 'lazarus-mainnet-1'
 rpc_addr = 'https://rpc.lazarusnode.com'
 grpc_addr = 'http://2.29.220.165:9090'
-websocket_addr = 'wss://rpc.lazarusnode.com/websocket'
+event_source = { mode = 'pull', interval = '1s' }
 rpc_timeout = '10s'
 account_prefix = 'lazarus'
 key_name = 'relayer'
@@ -43,7 +53,7 @@ trust_threshold = { numerator = '1', denominator = '3' }
 id = 'osmosis-1'
 rpc_addr = 'https://rpc.osmosis.zone'
 grpc_addr = 'https://grpc.osmosis.zone'
-websocket_addr = 'wss://rpc.osmosis.zone/websocket'
+event_source = { mode = 'pull', interval = '1s' }
 rpc_timeout = '10s'
 account_prefix = 'osmo'
 key_name = 'relayer'
@@ -56,5 +66,5 @@ max_msg_num = 30
 max_tx_size = 2097152
 clock_drift = '5s'
 max_block_time = '30s'
-trusting_period = '14days'
+trusting_period = '10days'
 trust_threshold = { numerator = '1', denominator = '3' }

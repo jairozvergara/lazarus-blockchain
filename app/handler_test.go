@@ -2,6 +2,8 @@ package app
 
 import (
 	"encoding/json"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -193,3 +195,49 @@ func TestTxHandler_FullLifecycle(t *testing.T) {
 		t.Fatalf("expected error for unknown transaction type, got nil")
 	}
 }
+
+func TestHandleStatus_JSONRPC(t *testing.T) {
+	appInstance := NewLazarusApp(nil, nil, nil, true, nil)
+	server := NewAPIServer(appInstance)
+	server.SetBlockHeight(100)
+
+	// 1. Test regular GET /status
+	getReq := httptest.NewRequest("GET", "/status", nil)
+	getRec := httptest.NewRecorder()
+	server.HandleStatus(getRec, getReq)
+	if getRec.Code != 200 {
+		t.Fatalf("expected 200, got %d", getRec.Code)
+	}
+	var getResp map[string]interface{}
+	if err := json.Unmarshal(getRec.Body.Bytes(), &getResp); err != nil {
+		t.Fatalf("failed to decode get response: %v", err)
+	}
+	if getResp["status"] != "VALIDATOR_ONLINE" {
+		t.Fatalf("expected VALIDATOR_ONLINE, got %v", getResp["status"])
+	}
+
+	// 2. Test CometBFT JSON-RPC status
+	rpcBody := strings.NewReader(`{"jsonrpc":"2.0","id":"123","method":"status","params":null}`)
+	postReq := httptest.NewRequest("POST", "/status", rpcBody)
+	postRec := httptest.NewRecorder()
+	server.HandleStatus(postRec, postReq)
+	if postRec.Code != 200 {
+		t.Fatalf("expected 200, got %d", postRec.Code)
+	}
+	var postResp struct {
+		JSONRPC string                 `json:"jsonrpc"`
+		ID      string                 `json:"id"`
+		Result  map[string]interface{} `json:"result"`
+	}
+	if err := json.Unmarshal(postRec.Body.Bytes(), &postResp); err != nil {
+		t.Fatalf("failed to decode JSON-RPC response: %v", err)
+	}
+	if postResp.JSONRPC != "2.0" || postResp.ID != "123" {
+		t.Fatalf("unexpected JSON-RPC envelope: %+v", postResp)
+	}
+	nodeInfo, ok := postResp.Result["node_info"].(map[string]interface{})
+	if !ok || nodeInfo["network"] != "lazarus-mainnet-1" {
+		t.Fatalf("unexpected node_info: %+v", postResp.Result["node_info"])
+	}
+}
+
