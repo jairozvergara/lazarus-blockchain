@@ -11,3 +11,14 @@ lazarus-math-core/target/
 __pycache__/
 *.pyc
 .env
+.env
+*.pem
+*.key
+*mnemonic*
+*secret*
+*wallet*
+priv_validator_key.json
+priv_validator_state.json
+node_key.json
+keyring-file/
+keyring-test/
